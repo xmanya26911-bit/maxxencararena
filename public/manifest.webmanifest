@@ -1,7 +1,7 @@
 {
-  "name": "STRADA — Passo Sera",
-  "short_name": "Strada",
-  "description": "24 km twilight mountain highway driving game in 4K/8K 60–120 FPS with landscape mobile touch controls.",
+  "name": "maxxencararena — Passo Sera",
+  "short_name": "maxxencararena",
+  "description": "maxxencararena — 24 km twilight mountain highway driving game in 4K/8K 60–120 FPS with landscape mobile touch controls and gyroscope steering.",
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",
