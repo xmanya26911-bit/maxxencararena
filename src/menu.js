@@ -449,8 +449,14 @@ export class Menu {
     if(name==='download'){
       app.photo();app.audio.cue('confirm');return
     }
+    if(name==='calibrate-gyro'){app.calibrateGyro();this.build();return}
     if(name.startsWith('set-')){
       const key=name.slice(4)
+      if(key==='gyro'){
+        const ok=await app.toggleGyro()
+        if(!ok)app.hud.toast('Gyroscope unavailable or permission denied')
+        this.build();return
+      }
       if(lockReason(app,key))return
       if(event&&(key==='traffic'||key==='cinematic'||key==='difficulty')||s.competing&&key==='rival')return
       if(key==='fullscreen'){await app.fullscreen()}

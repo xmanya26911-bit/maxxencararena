@@ -28,14 +28,14 @@ const saveKey='strada-passo-sera-1'
 function settings(){
   const p={
     sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:3,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
-    steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
+    steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,gyro:matchMedia('(pointer:coarse)').matches,gyroSensitivity:1,
     muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor())
   }
   if(staging)return p
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:frameRates.length-1,rival:2,track:tracks.length-1}
+  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:frameRates.length-1,rival:2,track:tracks.length-1,gyro:1,gyroSensitivity:2}
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
@@ -95,6 +95,10 @@ export class Strada {
     if(this.prefs.car)await this.select(this.prefs.car)
     else this.applyDesign()
     this.applyPrefs()
+    if(this.prefs.gyro&&!this.input.gyro.enabled){
+      try{await this.input.gyro.enable()}catch{}
+      this.applyPrefs()
+    }
     this.state.reset()
     this.journey.begin(this.state)
     report(.55,'Preparing the light')
@@ -250,6 +254,15 @@ export class Strada {
     s.updateTraffic(0)
     this.trial.show(s,p.rival)
     this.audio.apply()
+    const gyro=this.input?.gyro
+    if(gyro){
+      const needsPermission=typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'
+      if(!p.gyro)gyro.disable()
+      else if(gyro.available||gyro.permission==='granted'||!needsPermission){
+        gyro.attach()
+        gyro.enabled=true
+      }
+    }
     this.hud.updatePrefs(p)
     this.hud.nextMap=0
     this.save()
@@ -294,6 +307,30 @@ export class Strada {
       }
     }catch{this.hud.toast('Fullscreen is unavailable in this browser')}
     this.invalidate()
+  }
+  async toggleGyro(){
+    const p=this.prefs,gyro=this.input.gyro
+    if(p.gyro&&gyro.enabled){
+      p.gyro=false
+      gyro.disable()
+      this.applyPrefs()
+      this.hud.toast('Gyro steering off')
+      return true
+    }
+    const ok=await gyro.enable()
+    if(!ok){
+      p.gyro=false
+      this.applyPrefs()
+      return false
+    }
+    p.gyro=true
+    this.applyPrefs()
+    this.hud.toast('Gyro steering on · tilt left / right')
+    return true
+  }
+  calibrateGyro(){
+    this.input.gyro.calibrate()
+    this.hud.toast('Gyro centre calibrated')
   }
   async photo(){
     if(this.saving||this.lost||this.menu.page!=='photo')return
@@ -368,6 +405,7 @@ export class Strada {
       this.applyPrefs()
     }
     if(name==='full')this.fullscreen()
+    if(name==='gyro')this.toggleGyro()
     this.invalidate()
   }
   event(type,data){
@@ -436,7 +474,7 @@ export class Strada {
     const s=this.state,g=this.game
     const seconds=this.last?(now-this.last)*.001:0
     this.last=now
-    const input=this.input.read()
+    const input=this.input.read(seconds)
     if(s.pair)this.duo.tickGate()
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&

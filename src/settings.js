@@ -5,7 +5,9 @@ export const touchLabels={
   steering:['Slider','Buttons'],
   reach:['Short','Standard','Long'],
   controlSize:['Small','Medium','Large'],
-  contrast:['Subtle','Standard','Strong']
+  contrast:['Subtle','Standard','Strong'],
+  gyro:['Off','On'],
+  gyroSensitivity:['Low','Standard','High']
 }
 export const groups=[
   ['Video',[
@@ -39,7 +41,9 @@ export const groups=[
     ['track','Track','Press N while driving to switch tracks.']
   ]],
   ['Touch',[
-    ['steering','Steering','Slide to steer precisely, or hold the left and right buttons.'],
+    ['gyro','Gyroscope steering','Tilt your phone left or right in landscape to steer with full smooth control.'],
+    ['gyroSensitivity','Gyro sensitivity','Adjust how far you tilt to reach full steering lock.'],
+    ['steering','Touch slider / buttons','Slide to steer precisely, or hold the left and right buttons.'],
     ['reach','Steering travel','Short needs less thumb movement to reach full lock.'],
     ['leftPedals','Pedal side','Swap steering and pedals for left-handed driving.'],
     ['controlSize','Control size','Choose touch targets that fit your hands.'],
@@ -64,12 +68,13 @@ export function preferenceRows(app,labels,group){
     const action='set-'+key
     const blocked=lockReason(app,key)
     let control,extra=''
-    if(blocked)control='<span class="disabledReason">'+blocked+'</span>'
+    if(key==='gyro'&&app.input?.gyro&&!app.input.gyro.supported&&app.prefs.gyro)control='<span class="disabledReason">Unsupported</span>'
+    else if(blocked)control='<span class="disabledReason">'+blocked+'</span>'
     else if(key==='sfx'||key==='music'){
       const percent=Math.round(100*p[key])
       return '<label class="row soundLevel" data-action="'+action+'"><span>'+title+'</span><input aria-label="'+title+'" type="range" min="0" max="100" step="1" value="'+percent+'" style="--volume:'+percent+'%"><output>'+percent+'%</output></label>'
     }else if(key in labels||key==='imperial'||key==='leftPedals'){
-      const value=key==='imperial'?p.imperial?'mph':'km/h':key==='leftPedals'?p.leftPedals?'Left':'Right':labels[key][p[key]]
+      const value=key==='imperial'?p.imperial?'mph':'km/h':key==='leftPedals'?p.leftPedals?'Left':'Right':key==='gyro'?p.gyro?'On':'Off':labels[key][p[key]]
       control='<span class="end options">'+icon('minus',18)+'<b>'+value+'</b>'+icon('plus',18)+'</span>'
     }else{
       const on=key==='muted'?!p.muted:key==='fullscreen'?!!document.fullscreenElement:!!p[key]
@@ -78,7 +83,9 @@ export function preferenceRows(app,labels,group){
     }
     return '<button class="row" data-action="'+action+'"'+extra+(blocked?' aria-disabled="true"':'')+'><span>'+title+'</span>'+control+'</button>'
   })
-  return tabs+'<nav class="setList" aria-label="'+groups[group][0]+'">'+items.join('')+'</nav><p class="optionHelp"></p>'
+  let extraRow=''
+  if(group===4)extraRow='<button class="row" data-action="calibrate-gyro"><span>Calibrate gyro neutral</span><span class="end">Reset tilt centre</span></button>'
+  return tabs+'<nav class="setList" aria-label="'+groups[group][0]+'">'+items.join('')+extraRow+'</nav><p class="optionHelp"></p>'
 }
 export function adjustVolume(menu,target,commit){
   const row=target.closest('.soundLevel')

@@ -1,6 +1,7 @@
 import {clamp} from './route.js'
 import {TouchDeck} from './touch.js'
 import {Feedback} from './feedback.js'
+import {GyroSteer} from './gyro.js'
 
 const commands={
   Escape:'pause',KeyP:'photo',KeyH:'hud',KeyC:'camera',KeyV:'pilot',
@@ -19,6 +20,7 @@ export class Input {
     this.app=app
     this.keys=new Set()
     this.deck=new TouchDeck(app.prefs)
+    this.gyro=new GyroSteer()
     this.pressed=[]
     this.pad=null
     this.feedback=new Feedback()
@@ -63,7 +65,7 @@ export class Input {
     this.deck.clear()
     this.values.turn=this.values.throttle=this.values.brake=this.values.hand=this.values.look=this.values.back=0
   }
-  read(){
+  read(dt=1/60){
     const {app,values:v}=this
     v.turn=v.throttle=v.brake=v.hand=v.look=v.back=0
     const apply=type=>{
@@ -112,6 +114,12 @@ export class Input {
     this.feedback.attach(app.prefs.vibration&&this.controller&&!app.menu.page?this.pad:null)
     for(const code of this.keys)apply(directions[code])
     this.deck.read(v)
+    if(this.gyro.enabled&&!app.menu.page){
+      const tilt=this.gyro.read(dt,app.prefs)
+      if(Math.abs(tilt)>.001)v.turn=clamp(v.turn+tilt,-1,1)
+    }else if(this.gyro.enabled){
+      this.gyro.read(dt,app.prefs)
+    }
     v.turn=clamp(v.turn,-1,1)
     v.look=clamp(v.look,-1,1)
     return v

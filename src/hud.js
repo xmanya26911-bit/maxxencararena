@@ -52,6 +52,7 @@ export class HUD{
           <small id="rival"></small><small id="penalty"></small>
         </aside>
         <div class="quick">
+          <button class="tapCamera" data-do="gyro" id="gyroBtn" aria-label="Toggle gyroscope steering" title="Gyroscope steering"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9.5 7.5c1.6 1.1 3.4 1.1 5 0M9.5 16.5c1.6-1.1 3.4-1.1 5 0"/><path d="M12 10v4"/></svg></button>
           <button class="tapCamera" data-do="full" aria-label="Fullscreen landscape" title="Fullscreen · F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
           <button class="tapCamera" data-hold="back" aria-label="Hold for rear view">`+icon('rear',18)+`</button>
           <button class="tapCamera" data-do="camera" aria-label="Change camera">`+icon('view',18)+`</button>
@@ -86,6 +87,8 @@ export class HUD{
   updatePrefs(p){
     $('sound').innerHTML=icon(p.muted?'muted':'volume',20)
     $('sound').setAttribute('aria-pressed',String(!p.muted))
+    $('gyroBtn')?.classList.toggle('pressed',!!p.gyro)
+    $('gyroBtn')?.setAttribute('aria-pressed',String(!!p.gyro))
     $('units').textContent=p.imperial?'mph':'km/h'
     $('fps').hidden=!p.fps
     $('paddles').hidden=!p.gearbox
