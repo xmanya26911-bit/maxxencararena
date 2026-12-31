@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import * as T from 'three'
 import {gatherPrograms,warmDevice,loaderProgress} from '../src/warmup.js'
+import {impactPrograms} from '../src/damage.js'
 import {readSurface} from '../src/sonic-state.js'
 
 test('Offline decoding hands the loading bar to the engine without moving backwards',()=>{
@@ -181,4 +182,41 @@ test('Parallel linking overlaps two small batches but serialises alternate layou
     if(before)Object.defineProperty(globalThis,'navigator',before)
     else delete globalThis.navigator
   }
+})
+test('Program warmup supports GLB vehicles whose shell is a group without a shader material',async()=>{
+  const geo=new T.BoxGeometry()
+  const paint=new T.MeshPhysicalMaterial()
+  const body=new T.Mesh(geo,paint)
+  const car=new T.Group()
+  car.shell=new T.Group();car.shell.add(body);car.add(car.shell)
+  car.data={id:3,modCar:true}
+  const reflector=new T.Group()
+  const reflMesh=new T.Mesh(geo,new T.MeshBasicMaterial());reflMesh.layers.set(8);reflector.add(reflMesh)
+  const scene=new T.Scene();scene.add(car,reflector)
+  const camera=new T.PerspectiveCamera()
+  const start=new T.WebGLRenderTarget(1,1),mainTarget=new T.WebGLRenderTarget(1,1)
+  let active=start
+  const compiled=new Set()
+  const r={
+    properties:{get:()=>({currentProgram:{getUniforms:()=>{},getAttributes:()=>{}}})},
+    getRenderTarget:()=>active,setRenderTarget:t=>{active=t},
+    getContext:()=>({isContextLost:()=>false}),initTexture:()=>{},
+    async compileAsync(g){g.traverse(o=>{if(o.isMesh)compiled.add(o.material)});await Promise.resolve()}
+  }
+  const sky=new T.Mesh(geo,new T.ShaderMaterial())
+  const fx={root:new T.Group(),wear:new T.Texture(),heat:new T.Vector4(),prepareBodies(){}}
+  const game={r,scene,camera,sky,car,reflector,crashes:fx,
+    nature:{root:new T.Group(),sets:[],depth:new T.ShaderMaterial()},
+    basin:{root:new T.Group()},optics:{passes:Array.from({length:5},()=>new T.Mesh(geo,new T.ShaderMaterial()))},
+    shadowDepth:new T.MeshDepthMaterial(),mainTarget}
+  await warmDevice(game)
+  assert.deepEqual(game.impactPrograms,[])
+  assert(compiled.has(paint))
+  assert.equal(active,start)
+  // Mixed garage arrays only wrap real shader-material shells.
+  const procedural=new T.Mesh(geo,new T.ShaderMaterial({vertexShader:'void main(){}',fragmentShader:'void main(){}'}))
+  const proxies=impactPrograms([car,{shell:new T.Group()},{shell:procedural}],fx)
+  assert.equal(proxies.length,1)
+  assert.equal(proxies[0].geometry,geo)
+  assert.equal(proxies[0].visible,false)
 })

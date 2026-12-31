@@ -85,6 +85,14 @@ function paintFor(car,r){
   if(r<.764)return black
   return alloy
 }
+// GLB bodies skip procedural panel folding, but sparks and shards still
+// expect the same finite deformation channels (`dv`, `load`, `plastic`).
+function glbDeformation(hit,side=1,pz=0){
+  const dv=hit?.deltaV??((hit?.force||0)*13.41)
+  return {px:.85+(hit?.side||side)*.15,py:.54,pz,nx:1,ny:0,nz:0,
+    load:Math.min(26,Math.max(0,dv)),crush:0,slip:0,shear:0,dv,plastic:0,
+    trim:null,lenses:null,glass:null}
+}
 function frame(car,contact,state,speed,hit=null,other=null){
   const matrix=car.shell.matrixWorld
   const p=new V(contact.px,contact.py,contact.pz).applyMatrix4(matrix)
@@ -253,7 +261,7 @@ export class CrashFX {
     const age=max(0,(state.time??s.time??0)-(hit.time??0))
     const panel=this.panelFor(state,car)
     const fresh=age<.173&&abs(state.d-s.d)<58
-    const f=panel.isGlb?{px:.85,py:.54,pz:0,nx:1,ny:0,nz:0,load:0,crush:0,slip:0,shear:0,trim:null,lenses:null,glass:null}:panel.strike(hit,fresh)
+    const f=panel.isGlb?glbDeformation(hit,0,0):panel.strike(hit,fresh)
     const hot=hit.critical&&catastrophic(f,hit)
     if(!panel.isGlb){
       this.traces.strike(panel,state,f,this.time-age,false)
@@ -357,7 +365,7 @@ export class CrashFX {
       abs((hit.point?.[0]??0)-(prior.point?.[0]??0))<.72&&abs((hit.point?.[2]??0)-(prior.point?.[2]??0))<.74)return
     this.lastStrike=this.time;this.lastHit=hit
     const f=this.player.isGlb
-      ?{px:.85+(hit.side||1)*.15,py:.54,pz:(hit.point?.[2]??0),nx:1,ny:0,nz:0,load:0,crush:0,slip:0,shear:0,trim:null,lenses:null,glass:null}
+      ?glbDeformation(hit,1,hit.point?.[2]??0)
       :this.player.strike(hit)
     const other=hit.other&&hit.other.active!==false&&lookup?.(hit.other)
     let panel,otherHit,otherFrame
@@ -366,7 +374,7 @@ export class CrashFX {
       otherHit={...hit,point:hit.otherPoint,normal:hit.otherNormal,deltaV:hit.otherDeltaV??dv,
         other:s,otherPoint:hit.point,otherNormal:hit.normal,otherDeltaV:dv,speed:hit.other.speed??hit.speed}
       otherFrame=panel.isGlb
-        ?{px:.85,py:.54,pz:0,nx:1,ny:0,nz:0,load:0,crush:0,slip:0,shear:0,trim:null,lenses:null,glass:null}
+        ?glbDeformation(otherHit,0,0)
         :panel.strike(otherHit)
     }
     const e=frame(car,f,s,hit.speed??s.vel??0,hit,other)

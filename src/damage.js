@@ -107,6 +107,7 @@ const damageFragment=/*glsl*/`
 // materials, live vehicle uniforms or any renderer resources.
 const programs=new Map()
 function damageShaders(source){
+  if(typeof source?.vertexShader!=='string'||typeof source?.fragmentShader!=='string')return null
   const cached=programs.get(source.fragmentShader)
   if(cached&&cached.vertex===source.vertexShader)return cached
   const replaceMain=(src)=>src.replace(/void\s+main\s*\(\s*\)\s*\{/,'void cleanBody(){')
@@ -154,10 +155,12 @@ function damageShaders(source){
   return pair
 }
 function damageMaterial(source,map,heat,panel){
-  const {vertexShader,fragmentShader}=damageShaders(source)
+  const shaders=damageShaders(source)
+  if(!shaders)return null
+  const {vertexShader,fragmentShader}=shaders
   return new T.ShaderMaterial({
-    name:'Crumpled coachwork',defines:{...source.defines},side:source.side,
-    uniforms:{...source.uniforms,...panel.uniforms,abrasionMap:{value:map},heatSpot:{value:heat}},
+    name:'Crumpled coachwork',defines:{...(source.defines||{})},side:source.side,
+    uniforms:{...(source.uniforms||{}),...panel.uniforms,abrasionMap:{value:map},heatSpot:{value:heat}},
     vertexShader,fragmentShader
   })
 }
@@ -166,12 +169,13 @@ function damageMaterial(source,map,heat,panel){
 // solver when a car is actually struck, never uploaded by these proxies.
 // Keep a reference during repairs so the next impact can reuse the program.
 export function impactPrograms(cars,fx){
-  return cars.filter(car=>car?.shell).map(car=>{
+  return cars.filter(car=>car?.shell?.isMesh).map(car=>{
     const material=damageMaterial(car.shell.material,fx.wear,fx.heat,{uniforms:{}})
+    if(!material)return null
     const proxy=new T.Mesh(car.shell.geometry,material)
     proxy.visible=false
     return proxy
-  })
+  }).filter(Boolean)
 }
 
 function sourceOf(data,body=data.body){

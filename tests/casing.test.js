@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Drive,TICK} from '../src/drive.js'
 import {sampleRide} from '../src/ride.js'
-import {setup} from '../src/chassis.js'
+import {setup,setRatio} from '../src/chassis.js'
 import {tyreMessage} from '../src/casing.js'
 import {mechanicalDamage,barrierContact} from '../src/contact.js'
 import {AcousticCues} from '../src/sonic-cues.js'
@@ -122,5 +122,24 @@ test('The pressure pop pans to the right tyre and reduces with remaining pressur
   for(const [side,data]of [[1,full],[-1,soft]]){
     assert.ok(data.tones.length>=7&&data.clips.length===2)
     assert.ok(data.tones.every(a=>a[3]>0&&a[5]*side>0&&a[2]<1))
+  }
+})
+test('GLB car IDs map onto finite transmission timings and shift cues',()=>{
+  const clips=[],ctx={rng:()=>.5,contact:(...a)=>clips.push(a)}
+  const packet=new Float32Array(111)
+  for(const carId of [3,4,5,6,7,8,9]){
+    packet[29]=carId;packet[1]=.85;packet[2]=.55;packet[3]=.72;packet[14]=.35;packet[19]=.8
+    clips.length=0
+    AcousticCues.prototype.shift.call(ctx,1,packet)
+    assert(clips.length>=3,`missing shift cues for car ${carId}`)
+    for(const [,gain,delay,pan,pitch] of clips){
+      for(const v of [gain,delay,pan,pitch])assert(Number.isFinite(v),`non-finite shift cue for car ${carId}`)
+      assert(delay>=0&&delay<1)
+    }
+    const s={carId,gear:1,vel:40,kmh:150,throttle:.9,manual:false,request:0,shift:0,events:[],event(n,d){this.events.push([n,d])}}
+    const rpm=setRatio(s,false)
+    assert(Number.isFinite(rpm))
+    assert(s.events.some(([n])=>n==='shift'))
+    assert(s.shift>0&&Number.isFinite(s.shiftLength)&&s.shiftLength>0)
   }
 })

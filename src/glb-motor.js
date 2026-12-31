@@ -430,6 +430,7 @@ uniform float uBrake, uLamps, uDamp;
       }
       shader.fragmentShader = fs
     }
+    m.customProgramCacheKey = () => 'mx-' + cls + '-' + (isDirt ? 1 : 0) + '-' + (isWet ? 1 : 0)
     this._materials.push(m)
     return m
   }
