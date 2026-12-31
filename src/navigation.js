@@ -1,4 +1,4 @@
-import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK} from './route.js'
+import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK,isOpenWorld} from './route.js'
 
 const TAU=Math.PI*2
 const gold='#ffc353'
@@ -39,9 +39,10 @@ export function compass(canvas,chart){
     const scale=.374-.093*clamp(Math.abs(s.vel)/66,0,1)
     const rc=Math.cos(a),rs=Math.sin(a)
     const tile=Math.floor(d/CHUNK)
+    const open=isOpenWorld()
     if(tile!==index){
       index=tile
-      track=routeRibbon(tile*CHUNK-478,Math.min(LENGTH,(tile+1)*CHUNK+772))
+      track=routeRibbon(tile*CHUNK-478,open?tile*CHUNK+772:Math.min(LENGTH,(tile+1)*CHUNK+772))
     }
     const projection=(at,l=0)=>{
       const p=roadPoint(at,l)
@@ -62,12 +63,12 @@ export function compass(canvas,chart){
     c.beginPath()
     for(let i=0;i<111;i++){
       const t=d+i*5
-      if(t>=LENGTH)break
+      if(!open&&t>=LENGTH)break
       const [x,y]=projection(t)
       c.lineTo(x,y)
       if(y< -135)break
     }
-    if(LENGTH-d<558)c.lineTo(...projection(LENGTH))
+    if(!open&&LENGTH-d<558)c.lineTo(...projection(LENGTH))
     c.lineWidth=4.73;c.strokeStyle=gold;c.stroke()
     c.lineWidth=1.98;c.strokeStyle='#ffdf86';c.stroke()
     for(const t of s.nearby){
@@ -82,13 +83,21 @@ export function compass(canvas,chart){
       c.beginPath();c.arc(x,y,3.54,0,TAU)
       c.fillStyle='#12272a';c.strokeStyle='#a5fbff';c.lineWidth=1.48;c.fill();c.stroke()
     }
-    if(k-d<598){
+    if(!open&&k-d<598){
       const [x,y]=projection(k)
       c.save();c.translate(x,y);c.rotate(Math.PI/4)
       c.fillStyle='#11191e';c.fillRect(-6,-6,12,12)
       c.fillStyle=k===LENGTH?'white':gold;c.fillRect(-4.4,-4.4,8.8,8.8)
       c.fillStyle='#11191e';c.fillRect(-1.9,-1.9,3.8,3.8)
       c.restore()
+    }else if(open){
+      const marker=Math.ceil((d+240)/400)*400
+      const [x,y]=projection(marker)
+      if(Math.hypot(x,y)<170){
+        c.save();c.translate(x,y);c.rotate(Math.PI/4)
+        c.fillStyle=gold;c.fillRect(-4.5,-4.5,9,9)
+        c.restore()
+      }
     }
     c.rotate(s.yaw-s.camYaw*.42)
     arrow(c)

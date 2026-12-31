@@ -4,6 +4,7 @@ import {climate} from './climate.js'
 import {materialImage} from './surface-images.js'
 import {tunnelLampColors} from './tunnels-light.js'
 import {mix,smooth,tunnels,ranges,tunnelShade} from './route.js'
+import {evaluateDayNight} from './daynight.js'
 
 export const surfaceFiles=['weather','chip','fields','beads','bark','schist','slate','groves','treeline.webp','luce.webp','tramonto.webp','aretes.webp']
 export async function fetchMaps(names,onLoad,images){
@@ -31,33 +32,59 @@ export class LightRig {
       terrainReach:U(new T.Vector2(930,467)),
       clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),
       damp:U(1), rain:U(0), rainCloud:U(0), canopySample:U(new T.Vector2()),under:U(0), tunnelHue:U(V(.98,.90,.76)), odometer:U(0), forest:U(0), sight:U(650),
+      nightAmt:U(0), lampGlow:U(0), snowAmt:U(0), openTime:U(0), lightning:U(0),
       eyePos:U(V()),playerPos:U(V()),playerDir:U(V()), brakePower:U(0),lampsOn:U(0),wind:U(0),
       lampOutput:U(lampField()),
       cars:U(Array.from({length:6},()=>new T.Vector4(1e4,0,1e4,0))),
       axes:U(Array.from({length:6},()=>V(0,0,-1))),
     }
+    this.u.uDamp = this.u.damp
+    this.u.uNight = this.u.nightAmt
+    this.u.uLampGlow = this.u.lampGlow
+    this.u.uSnowAmt = this.u.snowAmt
+    this.u.uOpenTime = this.u.openTime
+    this.u.uLightning = this.u.lightning
     this.style='afternoon'
     this.weather=0
     this.local={}
     this.update(0,0)
   }
-  update(d,time){
+  update(d,time,dayState=null){
     const u=this.u
-    const {rain,wetness,cover}=climate(this.local,this.weather,d)
+    const {rain,wetness,cover,snow=0}=climate(this.local,this.weather,d)
     u.rain.value=rain
     u.damp.value=wetness
     u.rainCloud.value=cover
-    const a=this.style==='sunset'?1:this.style==='journey'?smooth(12500,23500,d):0
+    const styleMap={'afternoon':1,'sunset':2,'golden':3,'blue':4,'night':5,'cycle':6}
+    const mode=this.style==='journey'?-1:(styleMap[this.style]??-1)
+    const useCycle=mode>=3
+    const ds=useCycle?(dayState||evaluateDayNight(mode===3?17.2:mode===4?19.8:mode===5?23.0:15.5)):dayState
+    const a=mode===-1?smooth(12500,23500,d):mode===1?.0:mode===2?1:(ds?ds.dusk:.35)
     const az=-.536
-    const h=mix(.206,.062,a)
+    const h=ds&&useCycle?Math.max(.02,ds.sunY):mix(.206,.062,a)
     u.canopySample.value.set(0,0)
     u.clock.value=time%2048
     u.dusk.value=a
-    u.seaGate.value=smooth(17260,20620,d)
-    u.sun.value.set(Math.sin(az)*Math.cos(h),Math.sin(h),-Math.cos(az)*Math.cos(h))
-    u.keyLight.value.set(mix(1.09,1.22,a),mix(.94,.639,a),mix(.71,.32,a))
-    u.bounce.value.set(mix(.465,.378,a),mix(.495,.341,a),mix(.547,.39,a))
-    u.mist.value.set(mix(.728,.803,a),mix(.805,.623,a),mix(.871,.571,a))
+    if(ds&&useCycle){
+      u.sun.value.set(ds.sunX,ds.sunY,ds.sunZ)
+      u.keyLight.value.set(ds.keyR,ds.keyG,ds.keyB)
+      u.bounce.value.set(ds.bounceR,ds.bounceG,ds.bounceB)
+      u.mist.value.set(ds.mistR,ds.mistG,ds.mistB)
+      u.nightAmt.value=ds.night
+      u.lampGlow.value=ds.streetLamps
+      u.lightning.value=ds.lightning||0
+    }else{
+      u.seaGate.value=smooth(17260,20620,d)
+      u.sun.value.set(Math.sin(az)*Math.cos(h),Math.sin(h),-Math.cos(az)*Math.cos(h))
+      u.keyLight.value.set(mix(1.09,1.22,a),mix(.94,.639,a),mix(.71,.32,a))
+      u.bounce.value.set(mix(.465,.378,a),mix(.495,.341,a),mix(.547,.39,a))
+      u.mist.value.set(mix(.728,.803,a),mix(.805,.623,a),mix(.871,.571,a))
+      const nightVal=Math.max(0,Math.min(1,(a-.62)/.38))
+      u.nightAmt.value=nightVal
+      u.lampGlow.value=Math.max(0,Math.min(1,(a-.35)/.55))
+      u.lightning.value=dayState?.lightning||0
+    }
+    u.snowAmt.value=Math.max(snow, snow>0.01?snow:0)
     if(cover>0){
       const k=u.keyLight.value,b=u.bounce.value,m=u.mist.value
       k.multiplyScalar(1-.933*cover)
@@ -102,6 +129,10 @@ vec3 aerial(vec3 col,vec3 p){
   vec3 ray=p-cameraPosition;
   float dist=length(ray);
   float thick=.00082+forest*.00197+rainCloud*.00581;
+  // Exponential height fog for photorealistic valley & mountain depth
+  float avgY=max(0.,.5*(abs(p.y)+abs(cameraPosition.y)));
+  float hFog=exp(-avgY*.0065);
+  thick=thick*(.82+.42*hFog);
   float haze=1.-exp(-dist*thick);
   float falloff=smoothstep(.64,1.,dist/sight);
   return mix(col,fogTint(ray/max(.001,dist)),haze+falloff*(1.-haze)*.56);
@@ -115,13 +146,15 @@ float coverageAt(sampler2DShadow atlas,vec3 s){
   if(passId>.5)return texture(atlas,s);
   vec2 t=vec2(shadePixel,shadePixel*1.6);
   vec2 o=vec2(.749,.36);
-  // Four hardware-filtered comparison taps at the corners of a rotated grid.
+  // Rotated Poisson-like hardware-filtered shadow taps for softer penumbra
   float a=texture(atlas,s+vec3(o*t,0.));
   a+=texture(atlas,s-vec3(o*t,0.));
-  if(shadePixel>.000635)return mix(a*.5,1.,smoothstep(.405,.50,g));
+  if(shadePixel>.00062)return mix(a*.5,1.,smoothstep(.405,.50,g));
   a+=texture(atlas,s+vec3(vec2(-o.y,o.x)*t,0.));
   a+=texture(atlas,s-vec3(vec2(-o.y,o.x)*t,0.));
-  return mix(a*.25,1.,smoothstep(.405,.50,g));
+  a+=texture(atlas,s+vec3(o.x*.5*t.x,-o.y*.5*t.y,0.))*.5;
+  a+=texture(atlas,s-vec3(o.x*.5*t.x,-o.y*.5*t.y,0.))*.5;
+  return mix(a/5.,1.,smoothstep(.405,.50,g));
 }
 float staticShadow(vec3 p){
   vec3 here=(shadeVP*vec4(p,1.)).xyz*.5+.5;

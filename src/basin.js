@@ -164,7 +164,7 @@ export function reflectionBudget(d,view,around){
   const close=!!ranges(d,bridges,108)
   const crossings=close||!!ranges(d,bridges,526)
   const level=view?.probe??256
-  const width=level>600?1536:level>540?1280:level>420?1056:level>340?884:level>285?736:level<224?392:524
+  const width=level>620?1600:level>600?1536:level>540?1280:level>420?1056:level>340?884:level>285?736:level<224?392:524
   const height=Math.round(width*.51)
   return {crossings,width,height,threshold:close?(around?1.69:12.96):crossings?121:351}
 }

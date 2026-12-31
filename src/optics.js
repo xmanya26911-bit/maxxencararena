@@ -280,17 +280,30 @@ const final=/*glsl*/`
     c+=vec3(1.,.046,.009)*(.482*lightRed+.347*hot);
     c+=vec3(.17,.18,.146)*hot*max(.0,c.r-.6);
     float y=lum(c);
-    // Warm sky, neutral paint and a cool toe in the shadows.
-    c=(c-.345)*1.087+.351;
-    c+=vec3(.009,.011,.016)*(1.-smoothstep(.08,.51,y));
-    c=mix(vec3(lum(c)),c,.944+.062*dusk-.091*weatherRain);
-    c*=1.033-.479*vig;
+    // Warm sky, neutral paint and a cool toe in the shadows (filmic grading).
+    c=(c-.345)*1.095+.352;
+    c+=vec3(.010,.012,.018)*(1.-smoothstep(.08,.51,y));
+    c=mix(vec3(lum(c)),c,.952+.062*dusk-.095*weatherRain);
+    // Subtle filmic ACES-inspired highlight shoulder & shadow contrast
+    c=max(c,vec3(0.));
+    vec3 aces=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+    c=mix(c,aces,.28);
+    // Edge chromatic aberration only indoors/on high contrast edges
+    vec2 edge=uv-.5;
+    float edgeK=dot(edge,edge)*(.35+.65*airQuality)*.0022;
+    if(airQuality>.85&&edgeK>.0001){
+      float rCh=texture2D(accumulated,uv+edge*edgeK).r;
+      float bCh=texture2D(accumulated,uv-edge*edgeK).b;
+      c.r=mix(c.r,rCh,.38);
+      c.b=mix(c.b,bCh,.38);
+    }
+    c*=1.036-.482*vig;
     // Compress the bright shoulder after glare without tinting the red LEDs.
     float broad=lum(c);
     float excess=max(0.,broad-.746);
     float compressed=.311*excess/(.311+excess*.771);
     c*=1.-(excess-compressed)*.854/max(.001,broad);
-    c+=.0073*(noise(gl_FragCoord.xy)-.5);
+    c+=.0068*(noise(gl_FragCoord.xy)-.5);
     return c;
   }
   void main(){gl_FragColor=vec4(develop(uv0),1.);}

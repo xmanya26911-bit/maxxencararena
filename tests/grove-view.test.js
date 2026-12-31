@@ -22,7 +22,7 @@ function set(id,placements){
   function take(update=false){
     camera.position.copy(player.value)
     camera.updateMatrixWorld(true)
-    garden.update(camera,profiles[5],update,true)
+    garden.update(camera,profiles[4],update,true)
     garden.select(true)
     return garden.streams[id]?.mesh
   }

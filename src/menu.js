@@ -11,6 +11,7 @@ import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName}
 import {lineup,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
+import {lightingNames, weatherModeNames, timeSpeedNames} from './daynight.js'
 import {tracks} from './audio.js'
 const $=id=>document.getElementById(id)
 const row=(id,label,pic,right='')=>'<button class="row" data-action="'+id+'">'+(pic?.startsWith('#')?'<span class="ordinal">'+pic.slice(1)+'</span>':pic?icon(pic):'')+'<span>'+label+'</span>'+(right?'<span class="end">'+right+'</span>':'')+'</button>'
@@ -21,9 +22,10 @@ const labels={
   ...touchLabels,
   layout:['Full','Minimal'],difficulty:difficultyNames,
   quality:qualityNames,frameLimit:['60 FPS','30 FPS','120 FPS','Display'],
-  sky:['Journey','Afternoon','Sunset'],weather:weatherNames,
+  sky:lightingNames,weather:weatherModeNames,timeSpeed:timeSpeedNames,
   camera:['Chase','Wide','Hood','Bumper','Cockpit'],
-  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']
+  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off'],
+  gyro:['Off','On'],gyroSensitivity:['Low','Standard','High']
 }
 function drawRoute(s,imperial,bookmark){
   const c=$('routeMap').getContext('2d')
@@ -181,7 +183,7 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',openworld:'Open World',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=lineup[s.carId]
     const mark=this.app.journey.option(s)
@@ -194,7 +196,9 @@ export class Menu {
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
-        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+
+        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+
+        (!event?row('openworld',p.worldMode?'Open World (Infinite · Active)':'Open World (Infinite)','road'):'')+
+        row('route','Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
       if(s.pair){
         const t=s.pair.peer
@@ -240,17 +244,27 @@ export class Menu {
       footer=hints(['nextTab','Category','Q / E'],['decrease','Less','←'],['increase','More','→'],['back','Back','Esc'])
     }
     if(this.page==='garage'){
-      const paint=p.paints[s.carId]
-      body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
+      const paint=p.paints[s.carId]??car.tint
+      body='<div class="stack"><div class="kicker">'+(car.modCar?'D:\\MODELS  /  PBR GLB':'Verona')+' &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
        stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
        '<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
-       lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i?icon('check'):'')).join('')+
+       lineup.map((v,i)=>row('car-'+i,v.name,'#'+String(i+1).padStart(2,'0'),s.carId===i?icon('check'):'')).join('')+
+       row('import-models','Load Device Models (D:\\MODELS)','resume')+
        row('workshop','Customise','tune',icon('arrow',15))+'</div>'
       footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
+    if(this.page==='openworld'){
+      body='<div class="stack"><div class="kicker">MAXXEN OPEN WORLD &nbsp; / &nbsp; SEED '+p.worldSeed+'</div>'+
+        '<div class="detail">Deterministically streamed infinite terrain with 16 biomes — dense forest, tropical jungle, desert, snow peaks, beaches, rivers, lakes, cities, suburbs, villages and industrial districts — plus connected highways, bridges, tunnels, roundabouts, overpasses, power lines and streetlights.</div>'+
+        adjust('randomizeSeed','World seed',String(p.worldSeed).slice(0,8))+
+        row('openStart',p.worldMode===1?'Continue Open World (New Start)':'Start Open World (Infinite)','resume')+
+        row('passoStart','Drive Passo Sera (24 km Route)','restart')+
+        row('back','Back','left')+'</div>'
+      footer=backHint
+    }
     if(this.page==='workshop'){
-      const paint=p.paints[s.carId]
-      const order=p.designs[s.carId]
+      const paint=p.paints[s.carId]??0
+      const order=p.designs[s.carId]??[0,0,0]
       body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.name+'</div><div class="subhead">'+colours[paint][0]+(order[0]===2?' &nbsp; Nº '+raceNumbers[s.carId]:'')+'</div>'+
         '<div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
         adjust('repaint','Colour',colours[paint][0])+
@@ -449,8 +463,19 @@ export class Menu {
     if(name==='download'){
       app.photo();app.audio.cue('confirm');return
     }
+    if(name==='openworld'){this.go(name);return}
+    if(name==='openStart'){await app.setOpenWorld(p.worldSeed);return}
+    if(name==='passoStart'){app.setPassoWorld();return}
+    if(name==='randomizeSeed'){p.worldSeed=Math.floor(Math.random()*899999999)+100000000;app.save();this.build();return}
+    if(name==='calibrate-gyro'){app.calibrateGyro();this.build();return}
+    if(name==='import-models'){app.pickDeviceModels();return}
     if(name.startsWith('set-')){
       const key=name.slice(4)
+      if(key==='gyro'){
+        const ok=await app.toggleGyro()
+        if(!ok)app.hud.toast('Gyroscope unavailable or permission denied')
+        this.build();return
+      }
       if(lockReason(app,key))return
       if(event&&(key==='traffic'||key==='cinematic'||key==='difficulty')||s.competing&&key==='rival')return
       if(key==='fullscreen'){await app.fullscreen()}

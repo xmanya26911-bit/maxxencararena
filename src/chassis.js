@@ -2,6 +2,7 @@ import {lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
 import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
+import {MOD_CAR_SETUPS} from './mod-cars.js'
 
 const {abs,atan,atan2,cos,exp,max,min,sign,sin,sqrt,tanh}=Math
 export const damp=(a,b,g,t)=>mix(a,b,1-exp(-g*t))
@@ -19,7 +20,8 @@ export const setup=[
     corner:12.4,aero:.000196,delivery:.068,spring:1.115,brakes:.615,lock:.441,boost:.969},
   {wb:2.49,radius:.334,front:.484,height:.528,inertia:1.47,drive:0,
     nose:2.215,tail:2.208,redline:7440,gears:[82,133,191,243,292],
-    corner:10.1,aero:.000089,delivery:.235,spring:.873,brakes:.646,lock:.524,boost:.941}
+    corner:10.1,aero:.000089,delivery:.235,spring:.873,brakes:.646,lock:.524,boost:.941},
+  ...MOD_CAR_SETUPS
 ]
 
 export function setRatio(s,snap){
@@ -291,7 +293,7 @@ export function stepChassis(s,input,dt){
   if(u>=0&&s.gear>0&&nextU<0||u<=0&&s.gear<0&&nextU>0)nextU=0
   if(speed<.137&&gas<.01&&s.reverseHold<=.39)nextU=0
   if((s.hand>.73||hand>.78)&&speed<.31)nextU=0
-  if(s.wrecked&&speed<.171||s.d===0&&nextU<0)nextU=0
+  if(s.wrecked&&speed<.171||!s.unbounded&&s.d===0&&nextU<0)nextU=0
   if(speed<7){
     const slowR=nextU*Math.tan(s.steer)/cfg.wb
     // At low road speed the tyres follow the rack only once lateral
@@ -312,9 +314,9 @@ export function stepChassis(s,input,dt){
   const forward=s.vel*c-s.sideVel*sn,right=s.vel*sn+s.sideVel*c
   s.lat=forward*sy+right*cy
   const progress=(forward*cy-right*sy)/(1-s.l*k)
-  s.d=clamp(s.d+progress*dt,0,LENGTH)
+  s.d=s.unbounded?s.d+progress*dt:clamp(s.d+progress*dt,0,LENGTH)
   s.l+=s.lat*dt
-  if(s.d===0&&s.vel<0)s.vel=0
+  if(!s.unbounded&&s.d===0&&s.vel<0)s.vel=0
   s.yaw+=.5*(r+s.rot)*dt-(heading(s.d)-rRoad)
   // Net acceleration loads the suspension. A parked car stays level.
   s.ax=damp(s.ax,clamp((forward-u)/dt,-17,13),13,dt)

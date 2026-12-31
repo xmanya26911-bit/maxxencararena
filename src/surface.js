@@ -74,7 +74,7 @@ vec3 localLight(vec3 w,vec3 p,vec3 axis,float brake,float lamps,float grain,vec4
 const roadFrag=/*glsl*/`
 uniform sampler2D chip,weather,mirrorMap;
 uniform mat4 mirrorVP;
-uniform float damp,rain;
+uniform float damp,rain,snowAmt;
 // Expanding capillary waves in the standing water, measured in metres.
 // Cells carry independent phases and move the epicentre on every stroke.
 vec2 rings(vec2 p,float t){
@@ -238,6 +238,11 @@ void main(){
   float reflectivity=(.033+fres*.316)*moisture+(.31+.36*fres)*puddle+.036*fres;
   reflectivity*=(1.-lines*.34)*smoothstep(0.,.135,damp);
   reflectivity*=valid*(1.-.61*shoulder)*(1.-smoothstep(75.,201.,dist));
+  // Snow slush accumulates from shoulders inward during snow weather
+  float slush=sat(snowAmt*.94*(.28+.72*shoulder+.35*top.r)-wear*.14);
+  base=mix(base,vec3(.78,.82,.88)*(.82+.24*grain),slush*.72);
+  reflectivity*=1.-slush*.76;
+  moisture*=1.-slush*.6;
   vec3 c=base*(amb+sunColor*shadow+artificial*.84)*occlusion;
   c=mix(c,env,reflectivity);
   float spec=.107*pow(nH,53.)+moisture*.287*pow(nH,284.)+puddle*1.91*pow(nH,1441.);
@@ -262,7 +267,7 @@ void main(){
 }`
 const groundFrag=forestGLSL+soilGLSL+alpineSurface+/*glsl*/`
 uniform sampler2D schist,chip,slate;
-uniform float damp;
+uniform float damp,snowAmt;
 uniform vec2 canopySample;
 `+highland+/*glsl*/`
 void main(){
@@ -359,6 +364,7 @@ void main(){
   col*=1.-dampStone*(.217-.099*m);
   float sh=surfaceLight(P,n);
   float snow=snowField(P,normalize(N),alpine,stone.b,paint.r,.68*flint.a+.32*seam.g)*edge;
+  snow=max(snow,sat(snowAmt*(.24+.76*smoothstep(.22,.78,n.y+large.r*.22))*(1.-.5*wall))*edge);
   vec3 micro=vec3(rock.r-.5,stone.g-.5,stone.r-.5);
   micro.xz+=(flint.rg-.5)*nearRock*.277;
   micro.y+=strata*.143-channel*.086;

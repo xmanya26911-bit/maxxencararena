@@ -170,9 +170,9 @@
 }
 #rotatePrompt .rotatePhone{
   width:64px;height:64px;margin:0 auto 14px;color:#ffbf31;
-  animation:stradaTilt 2.4s var(--ease) infinite;
+  animation:maxxenTilt 2.4s var(--ease) infinite;
 }
-@keyframes stradaTilt{
+@keyframes maxxenTilt{
   0%,18%{transform:rotate(0deg)}
   55%,82%{transform:rotate(-90deg)}
   100%{transform:rotate(0deg)}

@@ -1,4 +1,5 @@
-import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
+import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges,isOpenWorld,terrainHeight} from './route.js'
+import {sampleBiome, BIOME} from './openworld/biomes.js'
 import {cuts} from './scatter.js'
 
 const {min,max,ceil,sign}=Math
@@ -88,6 +89,34 @@ export class Chart{
     }
   }
   paint(c,d,pos,a,scale){
+    if(isOpenWorld()){
+      // Procedural local minimap for the infinite open world
+      c.save()
+      c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
+      const stepS=22,stepL=16,spanS=176,spanL=64
+      for(let ds=-28;ds<spanS;ds+=stepS){
+        for(let dl=-spanL;dl<spanL;dl+=stepL){
+          const t=d+ds
+          const h=terrainHeight(t,dl)
+          const info=sampleBiome(t,dl,h)
+          let col
+          if(h<0.15)col='rgba(34,96,118,.78)'
+          else if(info.biome===BIOME.BEACH)col='rgba(186,168,124,.65)'
+          else if(info.snow>.5)col='rgba(222,232,240,.72)'
+          else if(info.biome===BIOME.MOUNTAIN||info.biome===BIOME.SNOW_MOUNTAIN)col='rgba(112,112,116,.66)'
+          else if(info.biome===BIOME.DESERT)col='rgba(170,136,82,.68)'
+          else if(info.biome===BIOME.CITY||info.biome===BIOME.INDUSTRIAL)col='rgba(120,124,130,.68)'
+          else if(info.biome===BIOME.VILLAGE||info.biome===BIOME.SUBURBAN)col='rgba(132,132,104,.62)'
+          else if(info.biome===BIOME.DENSE_FOREST||info.biome===BIOME.TROPICAL_FOREST)col='rgba(38,84,44,.72)'
+          else col='rgba(76,108,58,.68)'
+          c.fillStyle=col
+          const q0=roadPoint(t,dl),q1=roadPoint(t+stepS,dl),q2=roadPoint(t+stepS,dl+stepL),q3=roadPoint(t,dl+stepL)
+          c.beginPath();c.moveTo(q0.x,q0.z);c.lineTo(q1.x,q1.z);c.lineTo(q2.x,q2.z);c.lineTo(q3.x,q3.z);c.closePath();c.fill()
+        }
+      }
+      c.restore()
+      return
+    }
     const lo=Math.floor((d-512)/CHUNK),hi=Math.floor((d+744)/CHUNK)
     if(this.last!==lo||this.end!==hi){
       this.last=lo;this.end=hi
