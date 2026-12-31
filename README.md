@@ -1,6 +1,8 @@
 # maxxencararena
 
-**Infinite open-world driving, 24 km Passo Sera route, 10 PBR vehicles (including 7 GLB cars packed from `D:\MODELS`), cinematic day/night lighting, weather and landscape phone mode with gyroscope tilt steering.**
+<p><img src="public/brand/maxxen-lockup.png" alt="MAXXEN Car Arena" width="520"></p>
+
+**MAXxEN Car Arena — Infinite open-world driving, 24 km Passo Sera route, 10 PBR vehicles (including 7 GLB cars packed from `D:\MODELS`), cinematic day/night lighting, weather and landscape phone mode with gyroscope tilt steering.**
 
 Repository: https://github.com/xmanya26911-bit/maxxencararena
 

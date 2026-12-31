@@ -1,7 +1,7 @@
 // Service worker: caches the app shell, surface textures, audio and packed car
 // models onto the user's device for offline play and fast subsequent loads.
-const CACHE = 'maxxencararena-v2'
-const CORE = ['./', './index.html', './manifest.webmanifest', './models/cars/catalog.json']
+const CACHE = 'maxxencararena-v3'
+const CORE = ['./', './index.html', './manifest.webmanifest', './models/cars/catalog.json', './brand/maxxen-emblem.png', './brand/maxxen-wordmark.png', './brand/icon-192.png', './brand/icon-512.png']
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(() => {})).then(() => self.skipWaiting()))

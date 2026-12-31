@@ -164,5 +164,28 @@ test('All 7 D:\\MODELS cars are packed into GLB assets with 4 wheel nodes, catal
       assert(nodeNames.includes(w), `${entry.id} missing ${w}`)
     }
     assert(nodeNames.includes('Body'))
+    // Wheel geometry centered on ground contact and symmetric across axles
+    for (const [k, w] of Object.entries(entry.wheels)) {
+      assert(Math.abs(w.y - w.radius) < 0.025, `${entry.id} ${k} wheel not grounded: y=${w.y} r=${w.radius}`)
+      assert(Math.abs(w.x) < entry.width * 0.55, `${entry.id} ${k} wheel too wide x=${w.x}`)
+      assert(Math.abs(w.z) < entry.length * 0.55, `${entry.id} ${k} wheel out of length z=${w.z}`)
+    }
+    assert(Math.abs(Math.abs(entry.wheels.FL.x) - Math.abs(entry.wheels.FR.x)) < 0.025, `${entry.id} front track asymmetric`)
+    assert(Math.abs(Math.abs(entry.wheels.RL.x) - Math.abs(entry.wheels.RR.x)) < 0.025, `${entry.id} rear track asymmetric`)
+    assert(Math.abs(entry.wheels.FL.z - entry.wheels.FR.z) < 0.025, `${entry.id} front axle skewed`)
+    assert(Math.abs(entry.wheels.RL.z - entry.wheels.RR.z) < 0.025, `${entry.id} rear axle skewed`)
   }
+})
+
+test('MAXxEN brand logo assets, icons and loading markup are wired up', () => {
+  const assets = ['maxxen-logo.png', 'maxxen-emblem.png', 'maxxen-wordmark.png', 'maxxen-lockup.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon.png', 'apple-touch-icon.png']
+  for (const f of assets) assert(fs.existsSync('./public/brand/' + f), `missing public/brand/${f}`)
+  const html = fs.readFileSync('./index.html', 'utf8')
+  assert(html.includes('./brand/maxxen-emblem.png'))
+  assert(html.includes('./brand/maxxen-wordmark.png'))
+  assert(html.includes('./brand/favicon.png'))
+  const manifest = JSON.parse(fs.readFileSync('./public/manifest.webmanifest', 'utf8'))
+  assert(manifest.icons.some(i => i.src.includes('icon-512.png')))
+  const brandModule = fs.readFileSync('./src/icons.js', 'utf8')
+  assert(brandModule.includes('brandEmblem') && brandModule.includes('maxxen-emblem.png'))
 })

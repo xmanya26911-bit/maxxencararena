@@ -1,6 +1,6 @@
 {
-  "name": "maxxencararena",
-  "short_name": "maxxencararena",
+  "name": "maxxencararena — MAXxEN Car Arena",
+  "short_name": "MAXxEN",
   "description": "maxxencararena — Infinite open-world driving, 24 km Passo Sera route, 10 PBR cars, 4K/8K/CINEMATIC graphics, landscape phone mode with gyroscope steering.",
   "start_url": "./",
   "display": "fullscreen",
@@ -9,10 +9,22 @@
   "theme_color": "#131818",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%2296%22%20fill%3D%22%23131818%22%2F%3E%3Cpath%20d%3D%22M92%20380V132h78l86%20122%2086-122h78v248h-70V240L266%20364h-20L166%20240v140z%22%20fill%3D%22%23ffbf31%22%2F%3E%3C%2Fsvg%3E",
+      "src": "./brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./brand/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./brand/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
