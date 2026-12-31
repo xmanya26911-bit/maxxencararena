@@ -6,7 +6,7 @@ export const weatherNames=['Changing','After rain','Rain','Dry']
 const front=(x,a,b,c,d)=>smooth(a,b,x)*(1-smooth(c,d,x))
 
 export function climate(out,mode,d){
-  let rain=0,cover=0,damp=1,snow=0,storm=0
+  let rain=0,cover=0,damp=1
   if(mode===0){
     // Cool air gathers beneath the canopy and again on the upper climb.
     // Mist arrives before the first drops. Pavement takes longer to dry.
@@ -24,21 +24,9 @@ export function climate(out,mode,d){
     cover=.974
   }else if(mode===3){
     damp=0
-  }else if(mode===4){
-    rain=1
-    cover=1
-    damp=1
-    storm=1
-  }else if(mode===5){
-    snow=1
-    cover=.86
-    damp=.35
-    rain=0
   }
   out.wetness=damp
   out.rain=rain*(1-tunnelShade(d))
   out.cover=cover
-  out.snow=snow
-  out.storm=storm
   return out
 }

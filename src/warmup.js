@@ -62,7 +62,7 @@ export async function warmDevice(g,progress,interior=false){
   for(const item of programs){
     // A material can be compiled with several different vertex layouts.
     if(row.length===size||row.some(o=>o.material===item.material)||
-       row.length&&g.impactPrograms?.[0]&&item.material===g.impactPrograms[0].material){
+       row.length&&item.material===g.impactPrograms?.[0]?.material){
       jobs.push([row,g.mainTarget]);row=[]
     }
     row.push(item)

@@ -3,10 +3,6 @@ export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
 export const LENGTH=24000, STAGE=4000, CHUNK=80, PAVE=4.25, RAIL=4.68
-let openProvider=null
-export const getWorldProvider=()=>openProvider
-export const isOpenWorld=()=>!!openProvider
-export function setWorldProvider(provider){openProvider=provider||null}
 export const sections=[
   {name:'Lago di Sera',label:'Lakeside',start:0},
   {name:'Bosco Verde',label:'Old forest',start:4000},
@@ -22,7 +18,6 @@ export const towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112
 export const creeks=[[3720,4676],[4968,5264]]
 export const forests=[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]
 export const ranges=(d,arr,pad=0)=>{
-  if(openProvider&&(arr===bridges||arr===tunnels||arr===towns||arr===forests||arr===creeks))return null
   for(let i=0;i<arr.length;i++){
     const a=arr[i]
     if(d<a[0]-pad)return null
@@ -118,13 +113,8 @@ function buildPath(){
 }
 buildPath()
 const get=(data,d)=>{const a=clamp(d+pad,1,size-3),i=Math.floor(a);return mix(data[i],data[i+1],a-i)}
-export function heading(d){return openProvider?openProvider.heading(d):get(A,d)}
-export function grade(d){return openProvider?openProvider.grade(d):get(S,d)}
-export function altitude(d){return openProvider?openProvider.altitude(d):get(Y,d)}
-export function curve(d){return openProvider?openProvider.curve(d):get(K,d)}
-export function bank(d){return openProvider?openProvider.bank(d):get(B,d)}
+export const heading=d=>get(A,d), grade=d=>get(S,d), altitude=d=>get(Y,d), curve=d=>get(K,d), bank=d=>get(B,d)
 export function roadPoint(d,l=0,h=0,target=new Vector3()){
-  if(openProvider)return openProvider.roadPoint(d,l,h,target)
   const a=heading(d)
   return target.set(get(X,d)+l*Math.cos(a),get(Y,d)+h+l*bank(d),get(Z,d)+l*Math.sin(a))
 }
@@ -138,7 +128,7 @@ export function sidePoint(d,l,h=0,target=new Vector3()){
   target.x+=l-limited
   return target
 }
-export const creekExtent=d=>openProvider?0:blend(d,creeks,31)
+export const creekExtent=d=>blend(d,creeks,31)
 export const creekWidth=d=>10.84+1.38*noise(d*.034,932)+.516*noise(d*.093,388)
 // Sample the longitudinal profile through a monotone warp. Closely
 // spaced contours form little pools and rapids without reversing the flow.
@@ -155,7 +145,6 @@ export function drift(d,l){
   return (.023+.287*smooth(-.223,.794,pile))*line*verge
 }
 export function terrainHeight(d,l){
-  if(openProvider)return openProvider.terrainHeight(d,l)
   if(l< -32){
     // Continue the road section down to the actual water level. The old
     // profile resumed climbing offshore and was cut off at a constant
@@ -246,7 +235,6 @@ export function groundPoint(d,l,h=0){
   return v
 }
 export function tunnelShade(d){
-  if(openProvider)return openProvider.tunnelShade(d)
   const m=ranges(d,tunnels,9)
   return m?smooth(-7,9,Math.min(d-m[0],m[1]-d)):0
 }

@@ -186,9 +186,8 @@ function inChaseVolume(shell,camera){
 // Bracket just the main render with this function and its returned
 // restore callback. In particular, damage always receives the full shell.
 export function beginCoachView(car,camera,eligible,panel){
-  if(!eligible||!car?.visible||car.data?.lite||car.isGlb||car.data?.modCar||!car.shell?.isMesh)return
+  if(!eligible||!car?.visible||car.data.lite)return
   const {data,shell}=car,{material,geometry:owner}=shell
-  if(!material||!owner)return
   const clone=owner!==data.body
   if(clone){
     if(panel?.car!==car||panel.damaged!==false||panel.disposed||

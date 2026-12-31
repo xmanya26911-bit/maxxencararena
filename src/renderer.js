@@ -53,7 +53,6 @@ import {loadStella} from './stella.js'
 import {loadFunivia} from './funivia.js'
 import {loadBridges} from './bridges.js'
 import {loadBasin} from './basin.js'
-import {OpenWorld} from './openworld/openworld.js'
 import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix} from './route.js'
 
 const V=T.Vector3, M=T.Matrix4
@@ -113,8 +112,6 @@ export class Renderer {
     this.camIndex=0
     this.look=new Glance()
     this.view=profiles[0]
-    this.openWorld=null
-    this.openMode=false
     this.data={}
     this.garage=new Map()
     this.partners=new Map()
@@ -222,48 +219,6 @@ export class Renderer {
   }
   async changeCar(id,tint=lineup[id].tint){
     if(!this.data[id])await this.model(id)
-    if(this.data[id]?.modCar){
-      this.crashes?.reset()
-      this.cockpit?.repair?.()
-      if(this.car){this.car.removeFromParent();this.reflector?.removeFromParent()}
-      let pair=this.garage.get(id)
-      if(!pair){
-        const {createGlbMotor}=await import('./glb-motor.js')
-        const car=createGlbMotor(this.data[id],this.u,common,tint,this.r)
-        const reflector=new T.Group()
-        const reflMat=new T.MeshBasicMaterial({color:0x1f2329,side:T.DoubleSide,envMap:this.u.probe?.value||null})
-        const rShell=car.shell.clone(true)
-        rShell.traverse(o=>{if(o.isMesh){o.layers.set(8);o.material=reflMat}})
-        reflector.add(rShell)
-        const rWheels=[]
-        for(const w of car.rims){
-          if(!w)continue
-          const cw=w.clone(true)
-          cw.traverse(o=>{if(o.isMesh){o.layers.set(8);o.material=reflMat}})
-          reflector.add(cw)
-          rWheels.push(cw)
-        }
-        reflector.params={...car.params}
-        reflector.pose=()=>{
-          rShell.rotation.copy(car.shell.rotation)
-          rShell.position.copy(car.shell.position)
-          for(let i=0;i<rWheels.length;i++){
-            if(!car.rims[i])continue
-            rWheels[i].rotation.copy(car.rims[i].rotation)
-            rWheels[i].position.copy(car.rims[i].position)
-          }
-        }
-        pair={car,reflector}
-        this.garage.set(id,pair)
-      }
-      this.car=pair.car
-      this.reflector=pair.reflector
-      this.car.setPaint(tint)
-      this.scene.add(this.car,this.reflector)
-      this.trails.reset()
-      this.force=true
-      return
-    }
     prepareCoachView(this.data[id])
     this.crashes?.reset()
     this.cockpit?.repair?.()
@@ -381,31 +336,7 @@ export class Renderer {
     this.mirrorMark=-Infinity
     this.optics.valid=false
   }
-  setOpenWorld(enabled, seed = 1337) {
-    if (!this.openWorld) this.openWorld = new OpenWorld(this.scene, this.u, seed)
-    this.openMode = !!enabled
-    this.openWorld.setActive(enabled, seed)
-    // Toggle Passo Sera-specific route geometry when infinite open world is active
-    const passoNodes = [
-      this.stage, this.nature?.root, this.basin?.root, this.villages?.root,
-      this.bridges?.root, this.tunnels?.root, this.funivia?.root, this.stella?.root,
-      this.forte?.root, this.wings?.root, this.porto?.root, this.observatory?.root,
-      this.timing?.root, this.crinale?.root, this.cascade?.root, this.ivy?.root,
-      this.sprigs?.root, this.understory?.root, this.riva?.root,
-      this.falesia?.root, this.pietra?.root, this.banks?.root, this.leaves?.mesh
-    ]
-    for (const node of passoNodes) {
-      if (node) node.visible = !this.openMode
-    }
-    if (this.openMode && this.nature?.root) this.nature.root.visible = false
-    if (!this.openMode && this.nature?.root) this.nature.root.visible = true
-    this.force = true
-  }
   stream(d,jump=false){
-    if(this.openMode){
-      this.openWorld?.stream(d)
-      return
-    }
     const c=Math.floor(d/CHUNK)
     if(this.index===c&&!jump)return
     this.index=c
@@ -594,15 +525,6 @@ export class Renderer {
     this.sky.visible=false
     u.clock.value=plan.phase
     this.r.setRenderTarget(this.shadowTex)
-    if(this.openMode){
-      c.layers.set(0)
-      this.r.render(this.scene,c)
-      u.clock.value=now
-      this.scene.overrideMaterial=old
-      this.sky.visible=true
-      if(plan.complete(u))this.lightMark=plan.anchor
-      return
-    }
     this.visible(plan.anchor,77,162)
     c.layers.set(0)
     this.r.render(this.scene,c)
@@ -619,11 +541,11 @@ export class Renderer {
   }
   reflections(d){
     this.u.passId.value=2
-    if(!this.openMode)this.visible(d,106,144)
+    this.visible(d,106,144)
     const cube=this.cubeCam
     cube.position.copy(this.car.position);cube.position.y+=1.224
-    if(!this.openMode)this.nature.selectPass(2)
-    if(this.openMode||this.force||Math.abs(this.probeMark-d)>10){
+    this.nature.selectPass(2)
+    if(this.force||Math.abs(this.probeMark-d)>10){
       cube.update(this.r,this.scene)
       this.nextFace=0
     }else{
@@ -674,64 +596,12 @@ export class Renderer {
     this.r.render(this.scene,this.camera)
     this.optics.finish(this.r)
   }
-  drawOpenWorld(s,time,orbit,still=false){
-    this.r.info.reset()
-    const d=s.d
-    const newOrigin=Math.floor(d/4000)*4000
-    let recentered=false
-    if(newOrigin!==this.openWorld.originS){
-      this.openWorld.setOrigin(newOrigin)
-      this.lightMark=-Infinity
-      recentered=true
-    }
-    this.openWorld.stream(d)
-    const dn=this.rig.dayState
-    this.openWorld.updateUniforms(time,dn?.night??0,this.u.snowAmt?.value??0)
-    this.rig.update(d,time,dn)
-    this.u.timedRun.value=0
-    const shutter=this.motion&&!still&&!orbit
-    this.updateCar(s,shutter)
-    this.cockpit.depthEnabled=this.cabinDepth!==false&&this.adaptive&&!still&&!orbit
-    this.positionCamera(s,orbit)
-    this.lens.set(this.camera,this.car,orbit,this.cockpit)
-    this.updateTraffic(s,orbit,shutter)
-    this.precipitation.update(s,this.camera,this.mainTarget.height)
-    this.leaves.update(s,this.camera.position)
-    this.trails.update(s,this.car,this.trafficPool)
-    this.crashes.update(s,this.car,this.trafficLookup)
-    this.lampGlass.update(this.car,s,!this.cockpit.root.visible&&!this.crashes.player?.damaged)
-    collectLamps(this.u.lampOutput.value,this.car,this.localCars,this.reflector)
-    this.scene.updateMatrixWorld()
-    const around=!!orbit||this.look.enabled||this.incident
-    const request=this.sunCache.begin(d,this.lightMark,this.scale,this.u.clock.value,this.force||recentered,still||!!orbit)
-    this.sunCache.advance(this.u,d,this.u.clock.value,!!request)
-    if(request)this.shadow(request)
-    const reframe=this.force||recentered||this.prevView!==this.camIndex||!!orbit!==this.hadOrbit||
-      this.look.cut||this.incident!==this.wasIncident||this.camIndex>=2&&this.look.enabled!==this.wasLooking
-    if(this.force||recentered||this.frame%8===0)this.reflections(d)
-    this.hadOrbit=!!orbit;this.wasLooking=this.look.enabled;this.wasIncident=this.incident
-    if(this.cockpit.root.visible){
-      this.cockpit.reflect(this.r,this.scene,s,this.car,reframe)
-      const sunWidth=this.view.shadow||this.shadowTex?.width||0
-      this.cockpit.sunMap.update(this.r,Math.min(2048,sunWidth),!!orbit,reframe,false)
-    }
-    this.optics.expose(this.camera,this.car,time,reframe||recentered,still||!!orbit||time===0||recentered,this.motion,0,this.lens)
-    this.prevView=this.camIndex
-    this.force=false
-    this.r.setRenderTarget(this.mainTarget)
-    const restore=beginCoachView(this.car,this.camera,!around&&this.camIndex<2&&!still,this.crashes.player)
-    this.r.render(this.scene,this.camera)
-    restore?.()
-    this.optics.finish(this.r)
-    this.frame++
-  }
   draw(s,time,orbit,still=false){
-    if(this.openMode&&this.openWorld)return this.drawOpenWorld(s,time,orbit,still)
     this.r.info.reset()
     const d=s.d
     this.stream(d)
     this.barriers.apply(s.rails,this.chunks,this.index)
-    this.rig.update(d,time,this.rig.dayState)
+    this.rig.update(d,time)
     this.u.timedRun.value=Number(!!(s.racing||s.competing))
     this.forte.update(d,time)
     this.cascade.update(d,this.nature.density)

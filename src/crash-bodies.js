@@ -102,7 +102,7 @@ function deflect(p,body,dt){
     if(end<least){least=end;near=plane}
   }
   if(!face){
-    if(!near||!(least>=0))return false
+    if(least<0)return false
     face=near
     entry=1
   }

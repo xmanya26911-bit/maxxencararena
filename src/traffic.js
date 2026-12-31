@@ -27,11 +27,11 @@ function stream(s,start){
   const list=s.traffic=[]
   for(const [dir,first] of [[1,68],[-1,306]]){
     let d=start+first
-    while(d<(s.unbounded?start+ahead:min(LENGTH+34,start+ahead))){
+    while(d<min(LENGTH+34,start+ahead)){
       list.push(createCar(rng,d,dir))
       d+=spacing(rng,dir)
     }
-    if(start>426||s.unbounded)list.push(createCar(rng,start-(dir===1?312:251),dir))
+    if(start>426)list.push(createCar(rng,start-(dir===1?312:251),dir))
   }
   s.nextNorth=spacing(rng,1)
   s.nextSouth=spacing(rng,-1)
@@ -64,7 +64,7 @@ function maintain(s){
       tail=min(tail,gap)
     }else south=max(south,gap)
   }
-  if(s.unbounded||s.d+ahead<LENGTH+34){
+  if(s.d+ahead<LENGTH+34){
     if(north<ahead-s.nextNorth){
       list.push(createCar(rng,s.d+ahead,1))
       s.nextNorth=spacing(rng,1)
@@ -76,7 +76,7 @@ function maintain(s){
   }
   // Trailing cars never materialize on the starting grid or feed an
   // indefinitely growing queue if the player parks in the driving lane.
-  if(tail> -137&&(s.unbounded||s.d>behind)&&s.vel>2&&(s.unbounded||s.d<LENGTH-70)){
+  if(tail> -137&&s.d>behind&&s.vel>2&&s.d<LENGTH-70){
     list.push(createCar(rng,s.d-behind+29,1))
   }
 }

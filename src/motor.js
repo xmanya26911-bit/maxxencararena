@@ -10,13 +10,11 @@ import {prepareCalipers,attachCalipers} from './calipers.js'
 import {attachRolling,rollingVertex,rollingFragment} from './rolling.js'
 import {selectRims} from './rim.js'
 import {attachCabin,glazing} from './glazing.js'
-import {MOD_CAR_LINEUP,fetchModCarGLB,fetchModCatalog,getLocalCars} from './mod-cars.js'
 
 export const lineup = [
   {name:'Corsa 6S', year:'2025', type:'Twin-turbo flat six', power:518, weight:1510, speed:305, grip:1.08, edge:.994, tint:0},
   {name:'Falco R', year:'2026', type:'Naturally aspirated V10', power:702, weight:1430, speed:335, grip:1.16, edge:1.04, tint:1},
   {name:'Strale 82', year:'1982', type:'Turbocharged V6', power:362, weight:1150, speed:278, grip:.98, edge:.955, tint:3},
-  ...MOD_CAR_LINEUP
 ]
 export const colours=[
   ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
@@ -27,49 +25,6 @@ export function paint(p){
   return new T.Color(rgb).convertLinearToSRGB()
 }
 export async function vehicleData(id,lite=false){
-  if(!lite){
-    const local=getLocalCars().find(c=>c.vehicleId===id)
-    if(local){
-      const {parseModGLB,analyzeGLBCar}=await import('./glb-motor.js')
-      const gltf=await parseModGLB(local.buffer)
-      const measured=analyzeGLBCar(gltf.scene)
-      const wheels=local.wheels??measured.wheels
-      const frontZ=wheels?.FL?.z??measured.wheels.FL.z
-      const rearZ=wheels?.RL?.z??measured.wheels.RL.z
-      const frontTrack=Math.abs((wheels?.FR?.x??measured.wheels.FR.x)-(wheels?.FL?.x??measured.wheels.FL.x))
-      return {
-        id,variant:id,label:local.name,modCar:true,gltf,
-        offset:Math.max(.6,frontTrack*.5),
-        radius:wheels?.RL?.radius??measured.wheels.RL.radius,
-        frontRadius:wheels?.FL?.radius??measured.wheels.FL.radius,
-        rear:rearZ,front:frontZ,
-        nose:measured.length*.5,tail:measured.length*.5,wheels
-      }
-    }
-  }
-  if(!lite&&id>=3&&id<3+MOD_CAR_LINEUP.length){
-    const def=MOD_CAR_LINEUP[id-3]
-    const buf=await fetchModCarGLB(def.slug,0)
-    const {parseModGLB,analyzeGLBCar}=await import('./glb-motor.js')
-    const gltf=await parseModGLB(buf)
-    const catalog=await fetchModCatalog()
-    const meta=catalog.find(c=>c.id===def.slug)
-    const measured=analyzeGLBCar(gltf.scene)
-    const wheels=meta?.wheels??measured.wheels
-    const frontZ=wheels?.FL?.z??measured.wheels.FL.z
-    const rearZ=wheels?.RL?.z??measured.wheels.RL.z
-    const frontTrack=Math.abs((wheels?.FR?.x??measured.wheels.FR.x)-(wheels?.FL?.x??measured.wheels.FL.x))
-    return {
-      id,variant:id,label:def.name,modCar:true,gltf,
-      offset:meta?.track?meta.track*.5:Math.max(.6,frontTrack*.5),
-      radius:wheels?.RL?.radius??measured.wheels.RL.radius,
-      frontRadius:wheels?.FL?.radius??measured.wheels.FL.radius,
-      rear:rearZ,front:frontZ,
-      nose:meta?.length?meta.length*.5:measured.length*.5,
-      tail:meta?.length?meta.length*.5:measured.length*.5,
-      wheels
-    }
-  }
   const res=await binary('./models/'+id+(lite?'-lite':'')+'.car')
   if(!res.ok) throw Error('Vehicle '+id+' unavailable')
   const buf=await res.arrayBuffer()

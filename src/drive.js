@@ -37,10 +37,6 @@ export class Drive {
     this.wetness=1
     this.weather=null
     this.rain=0
-    this.cover=0
-    this.snow=0
-    this.storm=0
-    this.unbounded=false
     // Optional CPU sampler shared with the wheel spray and sound. Takes
     // (lateral metres, distance metres), returns a 0..1 standing water mask.
     this.sampleWater=null
@@ -71,7 +67,7 @@ export class Drive {
   }
   reset(distance=0,mode=this.mode){
     if(mode!=='pair')this.pair=null
-    const d=this.unbounded?(Number.isFinite(distance)?distance:0):(mode==='race'?0:clamp(distance,0,LENGTH))
+    const d=mode==='race'?0:clamp(distance,0,LENGTH)
     this.hitHistory.clear()
     this.rails=new RailHistory()
     Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
@@ -106,8 +102,8 @@ export class Drive {
         if(t.wrecked)return abs(gap)<18
         return gap> -6.2&&gap<7.4+max(0,t.speed)*1.31
       })
-      if(!occupied||(!this.unbounded&&d<=0))break
-      d=this.unbounded?d-2.65:max(0,d-2.65)
+      if(!occupied||d<=0)break
+      d=max(0,d-2.65)
     }
     const speed=this.wrecked?0:clamp(this.vel,0,9)
     this.d=d
@@ -259,7 +255,7 @@ export class Drive {
     this.peak=max(this.peak,this.kmh)
     this.legPeak=max(this.legPeak,this.kmh)
     this.prevHeading=heading(this.d)
-    if(!this.unbounded&&!this.wrecked&&this.d>=min(LENGTH,(this.sector+1)*STAGE)){
+    if(!this.wrecked&&this.d>=min(LENGTH,(this.sector+1)*STAGE)){
       const split=this.timing-this.lastGate
       this.sectorTimes.push(split)
       this.sectorPeaks.push(this.legPeak)

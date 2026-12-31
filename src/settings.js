@@ -1,14 +1,11 @@
 import {icon} from './icons.js'
 import {clamp} from './route.js'
-import {lightingNames, weatherModeNames, timeSpeedNames} from './daynight.js'
 
 export const touchLabels={
   steering:['Slider','Buttons'],
   reach:['Short','Standard','Long'],
   controlSize:['Small','Medium','Large'],
-  contrast:['Subtle','Standard','Strong'],
-  gyro:['Off','On'],
-  gyroSensitivity:['Low','Standard','High']
+  contrast:['Subtle','Standard','Strong']
 }
 export const groups=[
   ['Video',[
@@ -30,9 +27,8 @@ export const groups=[
   ['View',[
     ['camera','Camera','Choose where to sit. Cycle cameras while driving with C.'],
     ['hands','Driver gloves','Show the driver’s hands in the cockpit.'],
-    ['sky','Lighting','Journey evolves along Passo Sera, or choose golden hour, blue hour, night or real-time 24h cycle.'],
-    ['weather','Weather','Choose rain, thunderstorm, snow, fog or clear weather.'],
-    ['timeSpeed','Day-night pace','Speed of the 24h cycle in Cycle mode.'],
+    ['sky','Lighting','Journey changes the sun as you drive the route.'],
+    ['weather','Weather','Rain changes visibility, track temperature and tyre grip.'],
     ['layout','Instruments','Minimal removes the route map and tachometer.'],
     ['imperial','Speed & distance','Use miles and mph or kilometres and km/h.']
   ]],
@@ -43,9 +39,7 @@ export const groups=[
     ['track','Track','Press N while driving to switch tracks.']
   ]],
   ['Touch',[
-    ['gyro','Gyroscope steering','Tilt your phone left or right in landscape to steer with full smooth control.'],
-    ['gyroSensitivity','Gyro sensitivity','Adjust how far you tilt to reach full steering lock.'],
-    ['steering','Touch slider / buttons','Slide to steer precisely, or hold the left and right buttons.'],
+    ['steering','Steering','Slide to steer precisely, or hold the left and right buttons.'],
     ['reach','Steering travel','Short needs less thumb movement to reach full lock.'],
     ['leftPedals','Pedal side','Swap steering and pedals for left-handed driving.'],
     ['controlSize','Control size','Choose touch targets that fit your hands.'],
@@ -70,8 +64,7 @@ export function preferenceRows(app,labels,group){
     const action='set-'+key
     const blocked=lockReason(app,key)
     let control,extra=''
-    if(key==='gyro'&&!app.input?.gyro?.supported&&app.prefs.gyro)control='<span class="disabledReason">Unsupported</span>'
-    else if(blocked)control='<span class="disabledReason">'+blocked+'</span>'
+    if(blocked)control='<span class="disabledReason">'+blocked+'</span>'
     else if(key==='sfx'||key==='music'){
       const percent=Math.round(100*p[key])
       return '<label class="row soundLevel" data-action="'+action+'"><span>'+title+'</span><input aria-label="'+title+'" type="range" min="0" max="100" step="1" value="'+percent+'" style="--volume:'+percent+'%"><output>'+percent+'%</output></label>'
@@ -85,9 +78,7 @@ export function preferenceRows(app,labels,group){
     }
     return '<button class="row" data-action="'+action+'"'+extra+(blocked?' aria-disabled="true"':'')+'><span>'+title+'</span>'+control+'</button>'
   })
-  let extraRow=''
-  if(group===4)extraRow='<button class="row" data-action="calibrate-gyro"><span>Calibrate gyro neutral</span><span class="end">Reset tilt centre</span></button>'
-  return tabs+'<nav class="setList" aria-label="'+groups[group][0]+'">'+items.join('')+extraRow+'</nav><p class="optionHelp"></p>'
+  return tabs+'<nav class="setList" aria-label="'+groups[group][0]+'">'+items.join('')+'</nav><p class="optionHelp"></p>'
 }
 export function adjustVolume(menu,target,commit){
   const row=target.closest('.soundLevel')

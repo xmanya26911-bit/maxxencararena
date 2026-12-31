@@ -11,7 +11,7 @@ varying vec3 P,N,Vcolor;
 varying vec2 coord;
 varying vec4 vMode;
 varying float keep;
-uniform float clock,passId,woodScale,woodRear,odometer,damp;
+uniform float clock,passId,woodScale,woodRear,odometer;
 uniform vec3 playerPos;
 uniform vec2 woodAnchor;
 uniform vec4 woodRange;
@@ -133,11 +133,10 @@ void main(){
     vMode.y=sampleUV.y;vMode.z=sampleUV.x;
   }else{
     if(info.w>0.&&abs(info.x-3.)>.21){
-      float gust=sin(dot(q.xz,vec2(.651,.159))+clock*1.65)+.55*sin(q.z*.13-clock*3.15)+.35*sin(dot(q.xz,vec2(.23,-.41))+clock*2.3);
-      float b=sin(dot(position,vec3(.385,1.28,.627))+clock*1.45);
-      float windAmt=info.w*(1.24+.48*clamp(damp,0.,1.))*smoothstep(.05,.65,damp+.15);
-      p.x+=(gust*.025+b*.013)*windAmt;
-      p.z+=(gust*.016-b*.010)*windAmt;
+      float a=sin(dot(q.xz,vec2(.651,.159))+clock*1.35)+.5*sin(q.z*.13-clock*2.83);
+      float b=sin(dot(position,vec3(.385,1.28,.627))+clock*1.31);
+      p.x+=(a*.021+b*.011)*info.w;
+      p.z+=(a*.011-b*.008)*info.w;
     }
   #endif
     local=m*p;
@@ -166,7 +165,7 @@ uniform sampler2D botany,treeline;
 const natureFrag=soilGLSL+/*glsl*/`
 uniform sampler2D bark;
 uniform vec2 canopySample;
-uniform float damp,snowAmt;
+uniform float damp;
 void main(){
   vec3 col;
   if(abs(keep)<.99999){
@@ -248,17 +247,9 @@ void main(){
       float lamina=tissue*(.494+.506*ao);
       float through=(.177*back+over*(.299+.397*back))*lamina;
       vec3 amb=bounce*(.906+.198*n.y+.069*sh)*(.413+.608*ao);
-      vec3 key=keyLight*(.201+.626*front+.169*back+through*vec3(1.26,1.057,.469)+damp*.085*max(0.,dot(n,normalize(cameraPosition-P+sun))))*sh*ao;
+      vec3 key=keyLight*(.201+.626*front+.169*back+through*vec3(1.26,1.057,.469))*sh*ao;
       col=leaf.rgb*(amb+key)*vMode.z;
-      col+=keyLight*(sh*over*over*lamina*.078);
-      // Rain wet glint on leaves
-      if(damp>.05){
-        vec3 Hw=normalize(normalize(cameraPosition-P)+sun);
-        col+=keyLight*sh*damp*.11*pow(sat(dot(n,Hw)),24.)*(1.-max(0.,-incidence)*.5);
-      }
-      // Snow dusting on upper leaves
-      float snowDust=sat(snowAmt*smoothstep(.15,.85,n.y)*.75);
-      col=mix(col,vec3(.84,.89,.95)*(amb+keyLight*.35),snowDust);
+      col+=keyLight*(sh*over*over*lamina*.064);
     }
   }else{
     // Mix furrows with a finer layer of cracked bark. Integral U periods

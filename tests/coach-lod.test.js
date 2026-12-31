@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BufferAttribute,Group,OrthographicCamera,PerspectiveCamera,Vector3,Vector4} from 'three'
+import {BufferAttribute,OrthographicCamera,PerspectiveCamera,Vector3,Vector4} from 'three'
 import {beginCoachView,chasePrism as eye,prepareCoachView} from '../src/coach-lod.js'
 import {Motor} from '../src/motor.js'
 import {PanelDamage} from '../src/damage.js'
@@ -205,13 +205,4 @@ test('A live PanelDamage keeps all attributes, restores full geometry on impact 
     same(car.shell.geometry,data.body)
     car.material.dispose()
   }
-})
-
-test('GLB vehicles with a group shell bypass the single-mesh chase index optimizer',()=>{
-  const shell=new Group()
-  const car={isGlb:true,visible:true,data:{id:3,modCar:true},shell}
-  const cam=new PerspectiveCamera()
-  assert.equal(beginCoachView(car,cam,true,null),undefined)
-  assert.equal(beginCoachView(car,cam,true,{car,damaged:false,disposed:false}),undefined)
-  assert.equal(prepareCoachView(car.data),undefined)
 })

@@ -1041,8 +1041,7 @@ export async function loadCockpit(u){
   const spin=new T.Quaternion(),m=new T.Matrix4(),eye=new T.Vector3(),backward=new T.Euler(-.066,Math.PI,0,'YXZ')
   let active=-1,rearAt=-Infinity,rearD=-Infinity
   function update(s,cam,car,photo=null,glance=0){
-    const rawIndex=car.data.id
-    const index=models[rawIndex]?rawIndex:(rawIndex%3)
+    const index=car.data.id
     if(active!==index){
       const shape=models[index]
       body.geometry=shape.cabin

@@ -52,7 +52,6 @@ export class HUD{
           <small id="rival"></small><small id="penalty"></small>
         </aside>
         <div class="quick">
-          <button class="tapCamera" data-do="gyro" id="gyroBtn" aria-label="Toggle gyroscope steering" title="Gyroscope steering"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9.5 7.5c1.6 1.1 3.4 1.1 5 0M9.5 16.5c1.6-1.1 3.4-1.1 5 0"/><path d="M12 10v4"/></svg></button>
           <button class="tapCamera" data-do="full" aria-label="Fullscreen landscape" title="Fullscreen · F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
           <button class="tapCamera" data-hold="back" aria-label="Hold for rear view">`+icon('rear',18)+`</button>
           <button class="tapCamera" data-do="camera" aria-label="Change camera">`+icon('view',18)+`</button>
@@ -87,8 +86,6 @@ export class HUD{
   updatePrefs(p){
     $('sound').innerHTML=icon(p.muted?'muted':'volume',20)
     $('sound').setAttribute('aria-pressed',String(!p.muted))
-    $('gyroBtn')?.classList.toggle('pressed',!!p.gyro)
-    $('gyroBtn')?.setAttribute('aria-pressed',String(!!p.gyro))
     $('units').textContent=p.imperial?'mph':'km/h'
     $('fps').hidden=!p.fps
     $('paddles').hidden=!p.gearbox
@@ -119,13 +116,10 @@ export class HUD{
     const dest=Math.min(LENGTH,(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)
     const racing=s.competing&&s.race
-    const open=!!s.unbounded
-    const placeText=open?(s.openBiomeName||'Open World'):sections[section].name
-    const nextText=open?'Infinite Procedural':(sections[section+1]?.name||finishName)
-    if(this.current!==section||this.mode!==s.mode||this.lastPlace!==placeText){
-      this.current=section;this.mode=s.mode;this.lastPlace=placeText
-      text($('place'),placeText)
-      text($('next'),nextText)
+    if(this.current!==section||this.mode!==s.mode){
+      this.current=section;this.mode=s.mode
+      text($('place'),sections[section].name)
+      text($('next'),sections[section+1]?.name||finishName)
       $('timer').hidden=!(s.racing||racing)
       $('standing').hidden=!racing
       text($('discipline'),racing?'Road race':'Time trial')
@@ -142,8 +136,8 @@ export class HUD{
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
-      text($('remain'),open?(Math.round(s.d)+' m'):lengthLabel(dest-s.d,this.imperial))
-      $('progress').style.transform='scaleX('+(open?clamp((((s.d%4000)+4000)%4000)/4000,.01,1):clamp((s.d-section*STAGE)/STAGE,.01,1))+')'
+      text($('remain'),lengthLabel(dest-s.d,this.imperial))
+      $('progress').style.transform='scaleX('+clamp((s.d-section*STAGE)/STAGE,.01,1)+')'
       if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
     }
     if(racing){

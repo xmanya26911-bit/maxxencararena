@@ -13,13 +13,7 @@ import {climate} from './climate.js'
 import {Renderer} from './renderer.js'
 import {Drive,TICK} from './drive.js'
 import {lineup,colours,paint} from './motor.js'
-import {setup} from './chassis.js'
-import {clamp,tunnelShade,sections,setWorldProvider} from './route.js'
-import {DayNightCycle} from './daynight.js'
-import {makeOpenWorldProvider} from './openworld/openworld.js'
-import {restoreDeviceCars,saveLocalCar} from './mod-cars.js'
-import {findZipGLB} from './zip.js'
-import {registerDeviceWorker} from './device-store.js'
+import {clamp,tunnelShade,sections} from './route.js'
 import {Input} from './input.js'
 import {HUD} from './hud.js'
 import {Menu} from './menu.js'
@@ -30,24 +24,23 @@ const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
 const canvas=document.getElementById('world')
 const loader=document.getElementById('load')
-const saveKey='maxxencararena-1'
+const saveKey='strada-passo-sera-1'
 function settings(){
   const p={
-    sky:0,weather:0,timeSpeed:1,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:3,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
-    steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,gyro:false,gyroSensitivity:1,
-    worldMode:0,worldSeed:20261231,
+    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:3,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
     muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor())
   }
   if(staging)return p
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:6,weather:5,timeSpeed:2,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:frameRates.length-1,rival:2,track:tracks.length-1,gyro:1,gyroSensitivity:2,worldMode:1,worldSeed:2e9}
+  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:frameRates.length-1,rival:2,track:tracks.length-1}
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
     if(typeof p[key]==='number'&&Number.isFinite(value)){
-      if(key in caps)p[key]=clamp(Math.round(value),key==='worldSeed'?1:0,caps[key])
+      if(key in caps)p[key]=clamp(Math.round(value),0,caps[key])
       else p[key]=clamp(value,0,key==='best'?1e6:1)
     }
   }
@@ -66,10 +59,6 @@ export class Strada {
   constructor(){
     this.prefs=settings()
     this.pacer=new FramePacer()
-    this.dayNight=new DayNightCycle()
-    this.thunderTimer=5
-    this.worldSeed=this.prefs.worldSeed
-    this.worldMode=this.prefs.worldMode?'open':'passo'
     this.hud=new HUD(name=>this.action(name))
     this.state=new Drive((type,data)=>this.event(type,data))
     this.trial=new Trial()
@@ -97,24 +86,17 @@ export class Strada {
   async prepare(){
     const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
     report(0,'Opening the route')
-    if(params.get('world')==='open'){
-      this.worldMode='open'
-      if(params.get('seed'))this.worldSeed=Number(params.get('seed'))||20261231
-    }
-    await this.restoreDeviceModels()
     const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
     await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()}),this.trial.prepare(this.prefs.best,staging)])
     this.hud.chart.attach(game)
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
       .then(()=>{this.state.sampleWater=game.trails.sample=this.audio.sonic.water})
-    if(this.prefs.car&&lineup[this.prefs.car])await this.select(this.prefs.car)
+    if(this.prefs.car)await this.select(this.prefs.car)
     else this.applyDesign()
-    if(this.worldMode==='open')this.applyWorldMode()
     this.applyPrefs()
     this.state.reset()
     this.journey.begin(this.state)
-    registerDeviceWorker()
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
     report(.97,'Ready at Lago di Sera')
@@ -194,11 +176,6 @@ export class Strada {
   resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}
   restart(distance=0,mode=this.state.mode){
     this.state.difficulty=this.prefs.difficulty
-    if(this.worldMode==='open'&&(mode==='trial'||mode==='race'))this.worldMode='passo'
-    this.state.unbounded=this.worldMode==='open'
-    if(this.state.unbounded&&this.game.openWorld&&this.game.rig?.dayState){
-      // keep provider active
-    }
     this.state.reset(distance,mode)
     this.journey.begin(this.state)
     this.trial.start(this.state)
@@ -227,138 +204,9 @@ export class Strada {
   }
   applyDesign(){
     const id=this.state.carId
-    if(this.prefs.paints[id]==null)this.prefs.paints[id]=lineup[id]?.tint??0
-    if(!this.prefs.designs[id])this.prefs.designs[id]=designFor()
     this.game.car.setPaint(this.prefs.paints[id])
     this.state.railPaint=paint(this.prefs.paints[id]).toArray()
     this.game.car.setDesign(this.prefs.designs[id])
-  }
-  async restoreDeviceModels(){
-    try{
-      const list=await restoreDeviceCars()
-      for(const rec of list){
-        if(!rec||!rec.slug||!rec.buffer)continue
-        if(lineup.some(c=>c.slug===rec.slug))continue
-        const id=lineup.length
-        rec.vehicleId=id
-        lineup.push({name:rec.name||'Device GLB',year:rec.year||'2026',type:rec.type||'Custom local D:\\MODELS vehicle',power:rec.power||780,weight:rec.weight||1220,speed:rec.speed||340,grip:rec.grip||1.22,edge:rec.edge||1.0,tint:rec.tint??0,modCar:true,slug:rec.slug})
-        setup.push(rec.setup||{wb:Math.max(2.3,Math.min(3.1,(rec.length||4.6)*0.56)),radius:0.34,front:.45,height:.42,inertia:1.5,drive:.38,nose:(rec.length||4.6)*.5,tail:(rec.length||4.6)*.5,redline:8600,gears:[88,134,184,234,284,328],corner:12.8,aero:.00022,delivery:.08,spring:1.12,brakes:.64,lock:.45,boost:.985})
-        this.prefs.paints[id]??=0
-        this.prefs.designs[id]??=designFor()
-      }
-    }catch{}
-  }
-  async importDeviceFiles(files){
-    let added=0
-    for(const file of files||[]){
-      if(!/\.(glb|zip)$/i.test(file.name))continue
-      try{
-        let buffer=await file.arrayBuffer()
-        let name=file.name.replace(/\.(glb|zip)$/i,'').replace(/[-_]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase())
-        if(/\.zip$/i.test(file.name)){
-          const found=await findZipGLB(buffer)
-          buffer=found.buffer
-          const base=found.name.split('/').pop().replace(/\.glb$/i,'').replace(/[-_]+/g,' ')
-          if(base&&base.length>2)name=base.replace(/\b\w/g,c=>c.toUpperCase())
-        }
-        const {parseModGLB,analyzeGLBCar}=await import('./glb-motor.js')
-        const gltf=await parseModGLB(buffer)
-        const measured=analyzeGLBCar(gltf.scene)
-        if(!(measured.width>0.2&&measured.length>1.0))continue
-        const slug='device-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,28)+'-'+Date.now().toString(36).slice(-4)
-        const id=lineup.length
-        const rec={
-          slug,name:name.slice(0,40),year:'Device GLB',type:'Custom locally loaded D:\\MODELS vehicle',
-          power:780,weight:1220,speed:340,grip:1.22,edge:Math.max(.92,Math.min(1.08,measured.width*.5)),tint:0,
-          width:measured.width,height:measured.height,length:measured.length,wheels:measured.wheels,buffer,vehicleId:id,
-          setup:{wb:Math.max(2.3,Math.min(3.15,measured.length*0.56)),radius:measured.wheels.RL.radius||.34,front:.45,height:Math.max(.36,measured.height*.4),inertia:1.5,drive:.38,nose:measured.length*.5,tail:measured.length*.5,redline:8600,gears:[88,134,184,234,284,328],corner:12.8,aero:.00022,delivery:.08,spring:1.12,brakes:.64,lock:.45,boost:.985}
-        }
-        lineup.push({name:rec.name,year:rec.year,type:rec.type,power:rec.power,weight:rec.weight,speed:rec.speed,grip:rec.grip,edge:rec.edge,tint:rec.tint,modCar:true,slug:rec.slug})
-        setup.push(rec.setup)
-        this.prefs.paints[id]=0
-        this.prefs.designs[id]=designFor()
-        await saveLocalCar(rec)
-        added++
-      }catch(err){console.warn('Skipped local model',file.name,err)}
-    }
-    if(this.menu.page==='garage')this.menu.build()
-    this.hud.toast(added?('Loaded '+added+' local device model'+(added>1?'s':'')):'No compatible .glb/.zip models found')
-    return added
-  }
-  pickDeviceModels(){
-    let input=document.getElementById('deviceModelPicker')
-    if(!input){
-      input=document.createElement('input')
-      input.id='deviceModelPicker'
-      input.type='file'
-      input.multiple=true
-      input.accept='.glb,.zip'
-      input.style.display='none'
-      input.setAttribute('webkitdirectory','')
-      document.body.appendChild(input)
-    }
-    input.onchange=async()=>{if(input.files?.length)await this.importDeviceFiles(input.files)}
-    input.click()
-  }
-  applyWorldMode(){
-    const open=this.worldMode==='open'
-    this.state.unbounded=open
-    if(open){
-      this.game.setOpenWorld(true,this.worldSeed)
-      setWorldProvider(makeOpenWorldProvider(this.game.openWorld))
-    }else{
-      setWorldProvider(null)
-      this.game.setOpenWorld(false)
-    }
-    this.state.reset(0,'drive')
-    this.journey.begin(this.state)
-    this.game.force=true
-    this.hud.nextMap=0
-    this.plan=null
-    this.quality()
-    this.invalidate()
-  }
-  async setOpenWorld(seed=this.prefs.worldSeed){
-    this.worldSeed=Number(seed)||20261231
-    this.prefs.worldMode=1
-    this.prefs.worldSeed=this.worldSeed
-    this.worldMode='open'
-    this.menu.close()
-    this.applyWorldMode()
-    this.hud.toast('Open World · seed '+this.worldSeed,2.4)
-    this.save()
-  }
-  setPassoWorld(){
-    this.prefs.worldMode=0
-    this.worldMode='passo'
-    this.menu.close()
-    this.applyWorldMode()
-    this.hud.toast('Passo Sera · 24 km',2.2)
-    this.save()
-  }
-  async toggleGyro(){
-    const p=this.prefs
-    if(p.gyro){
-      p.gyro=false
-      this.input.gyro.disable()
-      this.applyPrefs()
-      this.hud.toast('Gyro steering off')
-      return true
-    }
-    const ok=await this.input.gyro.enable()
-    if(!ok){
-      p.gyro=false
-      this.applyPrefs()
-      return false
-    }
-    p.gyro=true
-    this.applyPrefs()
-    this.hud.toast('Gyro steering on · tilt left / right')
-    return true
-  }
-  calibrateGyro(){
-    this.input.gyro.calibrate()
-    this.hud.toast('Gyro centre calibrated')
   }
   setPaint(){
     this.applyDesign()
@@ -384,14 +232,11 @@ export class Strada {
   applyPrefs(){
     const p=this.prefs,g=this.game,s=this.state
     const light=s.pair&&this.duo.setup||p
-    const style=(this.worldMode==='open'&&light.sky===0)?'cycle':(['journey','afternoon','sunset','golden','blue','night','cycle'][light.sky]??'journey')
+    const style=['journey','afternoon','sunset'][light.sky]
     if(g.rig.style!==style||g.rig.weather!==light.weather)g.force=true
     s.weather=g.rig.weather=light.weather
     climate(s,light.weather,s.d)
     g.rig.style=style
-    g.rig.dayState=this.dayNight.state
-    if(!p.gyro)this.input.gyro.disable()
-    else if(this.input.gyro.available)this.input.gyro.enabled=true
     g.camIndex=p.camera;g.motion=p.motion
     if(s.pair||!p.cinematic||this.reducedMotion.matches)s.incident=null
     g.cockpit.imperial=!!p.imperial
@@ -474,7 +319,7 @@ export class Strada {
       if(!blob)throw new Error('Empty image')
       const a=document.createElement('a')
       a.href=URL.createObjectURL(blob)
-      a.download='maxxencararena - '+name+' - '+Date.now()+'.png'
+      a.download='Strada - '+name+' - '+Date.now()+'.png'
       a.click()
       setTimeout(()=>URL.revokeObjectURL(a.href),3000)
     }catch(error){
@@ -523,7 +368,6 @@ export class Strada {
       this.applyPrefs()
     }
     if(name==='full')this.fullscreen()
-    if(name==='gyro')this.toggleGyro()
     this.invalidate()
   }
   event(type,data){
@@ -592,18 +436,7 @@ export class Strada {
     const s=this.state,g=this.game
     const seconds=this.last?(now-this.last)*.001:0
     this.last=now
-    this.dayNight.update(seconds,this.prefs.sky,this.prefs.timeSpeed)
-    if(this.prefs.weather===4||s.storm>.1){
-      this.thunderTimer-=seconds
-      if(this.thunderTimer<=0){
-        this.thunderTimer=3.2+Math.random()*5.5
-        this.dayNight.strike(.75+Math.random()*.45)
-      }
-    }
-    const input=this.input.read(seconds||1/60)
-    if(s.unbounded&&g.openWorld){
-      s.openBiomeName=g.openWorld.primaryBiomeName||'Open World'
-    }
+    const input=this.input.read()
     if(s.pair)this.duo.tickGate()
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
@@ -664,5 +497,4 @@ async function start(){
   const release=showPlates(loader)
   try{const app=new Strada();await app.prepare()}finally{release()}
 }
-export {Strada as MaxxenCarArena}
 export function launch(){return start().catch(fatal)}

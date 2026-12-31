@@ -107,7 +107,6 @@ const damageFragment=/*glsl*/`
 // materials, live vehicle uniforms or any renderer resources.
 const programs=new Map()
 function damageShaders(source){
-  if(typeof source?.vertexShader!=='string'||typeof source?.fragmentShader!=='string')return null
   const cached=programs.get(source.fragmentShader)
   if(cached&&cached.vertex===source.vertexShader)return cached
   const replaceMain=(src)=>src.replace(/void\s+main\s*\(\s*\)\s*\{/,'void cleanBody(){')
@@ -155,12 +154,10 @@ function damageShaders(source){
   return pair
 }
 function damageMaterial(source,map,heat,panel){
-  const shaders=damageShaders(source)
-  if(!shaders)return null
-  const {vertexShader,fragmentShader}=shaders
+  const {vertexShader,fragmentShader}=damageShaders(source)
   return new T.ShaderMaterial({
-    name:'Crumpled coachwork',defines:{...(source.defines||{})},side:source.side,
-    uniforms:{...(source.uniforms||{}),...panel.uniforms,abrasionMap:{value:map},heatSpot:{value:heat}},
+    name:'Crumpled coachwork',defines:{...source.defines},side:source.side,
+    uniforms:{...source.uniforms,...panel.uniforms,abrasionMap:{value:map},heatSpot:{value:heat}},
     vertexShader,fragmentShader
   })
 }
@@ -169,13 +166,12 @@ function damageMaterial(source,map,heat,panel){
 // solver when a car is actually struck, never uploaded by these proxies.
 // Keep a reference during repairs so the next impact can reuse the program.
 export function impactPrograms(cars,fx){
-  return cars.filter(car=>car?.shell?.isMesh).map(car=>{
+  return cars.filter(car=>car?.shell).map(car=>{
     const material=damageMaterial(car.shell.material,fx.wear,fx.heat,{uniforms:{}})
-    if(!material)return null
     const proxy=new T.Mesh(car.shell.geometry,material)
     proxy.visible=false
     return proxy
-  }).filter(Boolean)
+  })
 }
 
 function sourceOf(data,body=data.body){
@@ -377,33 +373,6 @@ function markUpload(attr,ranges){
 export class PanelDamage {
   constructor(car,map,heat,jobs=null){
     this.car=car
-    if(!car?.shell?.geometry||!car?.data?.body){
-      // GLB vehicles use their own mappable geometry and skip deformation clones
-      this.isGlb=true
-      this.pristine=null
-      this.original=null
-      this.geometry=null
-      this.material=null
-      this.lamps=new LampDamage()
-      this.lamps.sync(car)
-      this.glass={active:false,strike(){},repair(){},dispose(){},sync(){},update(){}}
-      this.trim={dispose(){}}
-      this.lenses={dispose(){}}
-      this.hotScar=new T.Vector4(0,0,0,0)
-      this.wave=new T.Vector4(0,0,0,0)
-      this.axis=new T.Vector4(0,0,0,0)
-      this.uniforms={...this.lamps.uniforms,hotScar:{value:this.hotScar},foldWave:{value:this.wave},foldAxis:{value:this.axis}}
-      this.burstMask=0
-      this.repairNumber=0
-      this.events=0
-      this.queued=[]
-      this.local=null
-      this.hubs=null
-      this.parkedHubs=null
-      this.disposed=false
-      this.duration=1
-      return
-    }
     this.pristine=car.shell.geometry
     this.original=car.shell.material
     this.geometry=this.pristine.clone()
@@ -447,13 +416,11 @@ export class PanelDamage {
   // while all physical and electrical damage is absent, including pending
   // worker operations which could change that geometry before the next draw.
   get damaged(){
-    if(this.isGlb)return !!(this.lamps?.active||this.hotScar.w>0)
     return !!(this.events||this.queued.length||this.hubs||this.parkedHubs||this.local||
       this.lamps.active||this.lenses.open||this.trim.active||this.glass.active||this.hotScar.w>0)
   }
   detach(){
     if(!this.car)return
-    if(this.isGlb){if(this.car.panelDamage===this)this.car.panelDamage=null;this.car=null;return}
     if(this.car.panelDamage===this)this.car.panelDamage=null
     this.wave.w=0
     this.parkedHubs=this.hubs?.map(({load,retreat})=>({load,retreat}))??null
@@ -469,7 +436,6 @@ export class PanelDamage {
     this.original=null
   }
   attach(car){
-    if(this.isGlb){this.car=car;car.panelDamage=this;return true}
     if(this.disposed||this.car||car.shell.geometry!==this.pristine)return false
     this.car=car
     car.panelDamage=this
@@ -493,7 +459,6 @@ export class PanelDamage {
     return true
   }
   repair(){
-    if(this.isGlb){this.lamps.repair();this.burstMask=0;return}
     if(this.disposed||!this.damaged)return
     this.lamps.repair()
     this.lamps.sync(this.car)
@@ -518,7 +483,6 @@ export class PanelDamage {
     this.events=0
   }
   dispose(){
-    if(this.isGlb){this.disposed=true;this.lamps.dispose?.();return}
     if(this.disposed)return
     this.disposed=true
     this.jobs?.release(this)
@@ -529,7 +493,6 @@ export class PanelDamage {
     this.material.dispose()
   }
   strike(hit,fresh=true){
-    if(this.isGlb)return {px:.85,py:.54,pz:(hit?.point?.[2]??0),nx:1,ny:0,nz:0,load:0,crush:0,slip:0,shear:0,trim:null,lenses:null,glass:null,dv:hit?.deltaV??0}
     const f=contactFrame(hit)
     if(!fresh)f.settled=true
     if(this.disposed||!this.car)return f
@@ -657,7 +620,6 @@ export class PanelDamage {
     if(this.local.strike(frame))this.commit(this.local,frame)
   }
   advance(dt){
-    if(this.isGlb)return
     if(!this.wave.w||dt<=0)return
     this.axis.z=Math.min(1,this.axis.z+dt/this.duration)
     if(this.axis.z===1)this.wave.w=0

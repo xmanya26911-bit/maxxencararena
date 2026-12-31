@@ -22,7 +22,7 @@ async function bodies(){
   globalThis.fetch=async path=>new Response(await readFile(new URL('../public/'+path,import.meta.url)))
   try{
     const list=[]
-    for(let id=0;id<3;id++)list.push([await vehicleData(id),await vehicleData(id,true)])
+    for(let id=0;id<lineup.length;id++)list.push([await vehicleData(id),await vehicleData(id,true)])
     return list
   }finally{globalThis.fetch=original}
 }
@@ -447,33 +447,4 @@ test('A metal strike produces directional secondary sparks without retriggering 
   assert.equal(fx.queue.length,8)
   assert.ok(fx.queue.includes(first))
   fx.dispose();car.material.dispose()
-})
-
-test('GLB vehicle impacts emit finite debris without throwing in body sweeps',()=>{
-  const fx=new CrashFX(new T.Scene(),rig.u)
-  const shell=new T.Group();shell.name='GLB shell'
-  const car=new T.Group();car.isGlb=true;car.data={id:5,modCar:true};car.shell=shell;car.add(shell)
-  car.params={paintRGB:{value:new T.Color(.12,.24,.62)}}
-  car.rims=Array.from({length:4},(_,i)=>{
-    const wheel=new T.Group()
-    wheel.position.set(i%2?.8:-.8,.35,i<2?-1.2:1.2)
-    wheel.userData={radius:.35}
-    return wheel
-  })
-  const s={time:1,d:40,vel:28,sideVel:0,rot:0,l:0,yaw:0,ride:{wheels:[]}}
-  roadPoint(s.d,0,0,car.position)
-  car.rotation.y=-heading(s.d)
-  car.updateMatrixWorld(true)
-  const hit={...scrape,scrape:false,deltaV:18,side:1,point:[.95,.55,0],normal:[1,0,0]}
-  fx.impact(hit)
-  fx.update(s,car)
-  assert.ok(fx.sparks.active.length>0)
-  assert.ok(fx.fragments.active.length>0)
-  for(const p of [...fx.sparks.active,...fx.fragments.active]){
-    assert([p.p.x,p.p.y,p.p.z,p.v.x,p.v.y,p.v.z].every(Number.isFinite))
-  }
-  s.time+=.0166;s.d+=.47
-  roadPoint(s.d,0,0,car.position);car.updateMatrixWorld(true)
-  fx.update(s,car)
-  fx.dispose()
 })

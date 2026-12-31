@@ -1,7 +1,7 @@
 import {lineup} from './motor.js'
 import {setup} from './chassis.js'
 import {impactRide} from './ride.js'
-import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth,getWorldProvider} from './route.js'
+import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'
 
 const {sin,cos,hypot,abs,max,min,sign,PI}=Math
 export const WRECK_DELTA_V=15
@@ -29,7 +29,7 @@ function move(a,x,y){
   const d=(cs*x+sn*y)/max(.8,1-s.l*curve(s.d))
   s.l+=-sn*x+cs*y
   const entrant=a.isPlayer||s.ride
-  s.d=s.unbounded?s.d+d:clamp(s.d+d,entrant?0:-96,entrant?LENGTH:LENGTH+42)
+  s.d=clamp(s.d+d,entrant?0:-96,entrant?LENGTH:LENGTH+42)
   s.yaw+=theta-heading(s.d)
 }
 function faceContact(a,b){
@@ -262,8 +262,6 @@ export function vehicleContact(player,traffic,isPlayer=true){
 }
 
 export function roadWidth(d,side,rails){
-  const open=getWorldProvider()
-  if(open&&open.roadWidth)return open.roadWidth(d,side,rails)+(rails?.offset?.(d,side)??0)
   const deck=blend(d,bridges,6)
   const tunnel=blend(d,tunnels,7)
   const ordinary=side<0?RAIL-.033:PAVE+.135

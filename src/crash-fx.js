@@ -85,14 +85,6 @@ function paintFor(car,r){
   if(r<.764)return black
   return alloy
 }
-// GLB bodies skip procedural panel folding, but sparks and shards still
-// expect the same finite deformation channels (`dv`, `load`, `plastic`).
-function glbDeformation(hit,side=1,pz=0){
-  const dv=hit?.deltaV??((hit?.force||0)*13.41)
-  return {px:.85+(hit?.side||side)*.15,py:.54,pz,nx:1,ny:0,nz:0,
-    load:Math.min(26,Math.max(0,dv)),crush:0,slip:0,shear:0,dv,plastic:0,
-    trim:null,lenses:null,glass:null}
-}
 function frame(car,contact,state,speed,hit=null,other=null){
   const matrix=car.shell.matrixWorld
   const p=new V(contact.px,contact.py,contact.pz).applyMatrix4(matrix)
@@ -229,7 +221,7 @@ export class CrashFX {
   panelFor(state,car){
     let panel=this.traffic.get(state)?.panels
     if(!panel){
-      panel=car?.isGlb?new PanelDamage(car,null,null,null):new PanelDamage(car,this.wear,this.heat,this.jobs)
+      panel=new PanelDamage(car,this.wear,this.heat,this.jobs)
       panel.repairNumber=state.repairs??0
       this.traffic.set(state,{panels:panel})
     }
@@ -261,13 +253,10 @@ export class CrashFX {
     const age=max(0,(state.time??s.time??0)-(hit.time??0))
     const panel=this.panelFor(state,car)
     const fresh=age<.173&&abs(state.d-s.d)<58
-    const f=panel.isGlb?glbDeformation(hit,0,0):panel.strike(hit,fresh)
+    const f=panel.strike(hit,fresh)
     const hot=hit.critical&&catastrophic(f,hit)
-    if(!panel.isGlb){
-      this.traces.strike(panel,state,f,this.time-age,false)
-      if(hot)panel.hotScar.set(f.px,f.py+.168,f.pz,.88)
-    }
-    if(panel.isGlb)return
+    this.traces.strike(panel,state,f,this.time-age,false)
+    if(hot)panel.hotScar.set(f.px,f.py+.168,f.pz,.88)
     if(!fresh||this.time-this.lastStrike<.17||this.fire||this.wreck)return
     const other=hit.otherGrid&&s.nearby.find(t=>t.grid===hit.otherGrid)
     const e=frame(car,f,state,hit.speed,other?{...hit,other}:hit,other&&lookup(other))
@@ -299,7 +288,7 @@ export class CrashFX {
     if(this.time!==null&&(elapsed<-1e-5||jumped||this.player?.car!==car))this.reset()
     if(this.player?.car!==car){
       this.player?.dispose()
-      this.player=car.isGlb?new PanelDamage(car,this.wear,this.heat,null):new PanelDamage(car,this.wear,this.heat,this.jobs)
+      this.player=new PanelDamage(car,this.wear,this.heat,this.jobs)
     }
     const dt=max(0,t-(this.time??t))
     this.time=t
@@ -364,26 +353,22 @@ export class CrashFX {
     if(prior&&this.time-this.lastStrike<.185&&dv<1.38&&hit.side===prior.side&&hit.other===prior.other&&
       abs((hit.point?.[0]??0)-(prior.point?.[0]??0))<.72&&abs((hit.point?.[2]??0)-(prior.point?.[2]??0))<.74)return
     this.lastStrike=this.time;this.lastHit=hit
-    const f=this.player.isGlb
-      ?glbDeformation(hit,1,hit.point?.[2]??0)
-      :this.player.strike(hit)
+    const f=this.player.strike(hit)
     const other=hit.other&&hit.other.active!==false&&lookup?.(hit.other)
     let panel,otherHit,otherFrame
     if(other&&other!==car&&hit.otherPoint&&hit.otherNormal){
       panel=this.panelFor(hit.other,other)
       otherHit={...hit,point:hit.otherPoint,normal:hit.otherNormal,deltaV:hit.otherDeltaV??dv,
         other:s,otherPoint:hit.point,otherNormal:hit.normal,otherDeltaV:dv,speed:hit.other.speed??hit.speed}
-      otherFrame=panel.isGlb
-        ?glbDeformation(otherHit,0,0)
-        :panel.strike(otherHit)
+      otherFrame=panel.strike(otherHit)
     }
     const e=frame(car,f,s,hit.speed??s.vel??0,hit,other)
     this.ground.locate(e.p,s.d)
     const strength=smooth(.41,16.3,f.load)
     const critical=dv>=15&&(hit.critical??true)
     const hot=critical&&catastrophic(f,hit)
-    if(!this.player.isGlb)this.traces.strike(this.player,s,f,this.time,hot&&!this.wreck)
-    if(panel&&!panel.isGlb)this.traces.strike(panel,hit.other,otherFrame,this.time,hot&&!this.wreck)
+    this.traces.strike(this.player,s,f,this.time,hot&&!this.wreck)
+    if(panel)this.traces.strike(panel,hit.other,otherFrame,this.time,hot&&!this.wreck)
     const sliding=hit.scrape&&abs(f.slip)>4
     if(dv>.53||sliding){
       const count=round(1+strength*73+(sliding?7+10*f.shear:0))
@@ -645,7 +630,7 @@ export class CrashFX {
     // The deformation worker can finish after ignition. Blend onto the
     // actual buckled skin as it arrives, then follow any secondary dent.
     // Do not move an emitter or change its convection while a shot is held.
-    if(dt>0&&this.player.geometry&&anchorOnSkin(this.player.geometry,anchor,target)){
+    if(dt>0&&anchorOnSkin(this.player.geometry,anchor,target)){
       const step=1-exp(-34*dt)
       f.px+=(target.x-f.px)*step
       f.py+=(target.y-f.py)*step
